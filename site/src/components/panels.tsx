@@ -48,6 +48,7 @@ export function PickedPanel({ picked, place, children }: { picked: Picked; place
     );
   }
   if (picked.type === "sight") return <Fragment key={picked.id}>{children}<Wild picked={picked} place={place} /></Fragment>;
+  if (picked.site) return <Site key={picked.id} picked={picked} place={place} />;
   return <Fragment key={picked.id}>{children}<Building picked={picked} place={place} /></Fragment>;
 }
 
@@ -91,6 +92,23 @@ function Wild({ picked: { id, sight: s }, place }: { picked: Extract<Picked, { t
       <Copy fold color="bg-[#f3c56b] text-black hover:brightness-110" label={t("improve.sight")} text={contributePrompt(text, { place, building: { id, name: s.name, at: s.at } })} />
       <p className="-mt-2 text-[15px] text-muted">{t("paste.building")}</p>
       <p className="text-[15px]"><Out href={`https://www.openstreetmap.org/node/${id.slice(1)}`}>OpenStreetMap</Out></p>
+    </>
+  );
+}
+
+function Site({ picked: { facts, edit, id, at }, place }: { picked: Extract<Picked, { type: "building" }>; place: Listed }) {
+  const { t } = useText(), named = edit?.name ?? facts.name, name = named ?? t("site");
+  return (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0"><H>{name}</H></div>
+        <Share url={`${SITE}${pathOf(place.id)}?building=${id}`} title={`${name}, ${place.name}`} />
+      </div>
+      <p>{t("site.note")}</p>
+      <p className="flex flex-wrap gap-2">
+        <Go href={`https://www.google.com/maps/search/?${new URLSearchParams({ api: "1", query: named ? `${named}, ${place.name}` : at.join(",") })}`}>{t("link.google")}</Go>
+      </p>
+      <p className="text-[15px]"><Out href={`https://www.openstreetmap.org/${id[0] === "w" ? "way" : "relation"}/${id.slice(1)}`}>OpenStreetMap</Out></p>
     </>
   );
 }

@@ -8,6 +8,7 @@ import { SAO_PAULO_PHOTO } from "./cbers.mjs";
 import { DALLAS, DALLAS_DAY, DALLAS_PHOTO, dallasPhoto } from "./dallas.mjs";
 import { CANYON, CANYON_CURVE, CANYON_DAY, CANYON_PHOTO, canyonPhoto } from "./canyon.mjs";
 import { capePhoto } from "./capetown.mjs";
+import { BELFAST, BELFAST_PHOTO, belfastPhoto } from "./belfast.mjs";
 import { DUBLIN, DUBLIN_PHOTO, dublinPhoto } from "./dublin.mjs";
 import { METERS } from "./geo.mjs";
 import { FUJI, FUJI_PHOTO, fujiPhoto } from "./japan.mjs";
@@ -17,6 +18,7 @@ import { MILFORD, milfordPhoto, PHOTO } from "./newzealand.mjs";
 import { NRW_PHOTO, nrwPaths } from "./nrw.mjs";
 import { DUTCH_PHOTO } from "./netherlands.mjs";
 import { PRAGUE_PHOTO } from "./prague.mjs";
+import { VIENNA_PHOTO } from "./austria.mjs";
 import { HESSEN_PHOTO } from "./hessen.mjs";
 import { HOLSTEIN_PHOTO } from "./schleswigholstein.mjs";
 import { TURKU_PHOTO } from "./turku.mjs";
@@ -216,6 +218,8 @@ export const PHOTOS = {
   fi: TURKU_PHOTO,
   // Only around Geisenfeld so far. Bavaria shares its photos for the whole state.
   de: BAVARIA_PHOTO,
+  // Only Vienna's own.
+  at: VIENNA_PHOTO,
   // Only Prague's own.
   cz: PRAGUE_PHOTO,
   // Only around Wedel, near Hamburg.
@@ -238,6 +242,12 @@ export const PHOTOS = {
     at: satellite(["S2C_MSIL2A_20260109T142721_R053_T19GBQ_20260109T180225", "S2C_MSIL2A_20260109T142721_R053_T19GCQ_20260109T180225"], { range: "1000,5000", gamma: 1.6 }),
     source: { name: "Contains modified Copernicus Sentinel data 2026", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
   },
+  // Only around Lagos, for the color of the ground. May 5, 2023 had almost no clouds here and none of the dust that the dry season brings.
+  ng: {
+    area: [6.35, 3.28, 6.6, 3.55],
+    at: satellite(["S2B_MSIL2A_20230505T100029_R122_T31NEH_20240809T164143"], { range: "1000,4000", gamma: 1.6 }),
+    source: { name: "Contains modified Copernicus Sentinel data 2023", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
+  },
   // Only around the central Lake District, where a satellite photo shows the fells well enough. July 12, 2025 had no clouds, and the bracken and grass were green. In May they were still brown.
   gb: {
     area: [54.25, -3.45, 54.56, -2.92],
@@ -250,6 +260,14 @@ export const PHOTOS = {
     at: satellite(["S2B_MSIL2A_20260625T113319_R080_T30UVG_20260625T141327", "S2B_MSIL2A_20260625T113319_R080_T30VVH_20260625T141327"], { range: "1000,4000", gamma: 1.6 }),
     source: { name: "Contains modified Copernicus Sentinel data 2026", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
   },
+  // Around Bath, for the fields and hanging woods on the hills around it. June 24, 2026 had no clouds over any of it.
+  bath: {
+    country: "gb", area: [51.33, -2.45, 51.44, -2.27],
+    at: satellite(["S2C_MSIL2A_20260624T110621_R137_T30UWC_20260624T144908", "S2C_MSIL2A_20260624T110621_R137_T30UWB_20260624T144908"], { range: "1000,4000", gamma: 1.6 }),
+    source: { name: "Contains modified Copernicus Sentinel data 2026", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
+  },
+  // Belfast's river and docks from a plane, and the rest from a satellite. June 27, 2019 had no clouds, and the hills were green.
+  belfast: { country: "gb", area: BELFAST, read: belfastPhoto(satellite(["S2A_MSIL2A_20190627T113321_R080_T30UUF_20201006T065812"], { range: "1,3000", gamma: 1.6 })), source: BELFAST_PHOTO },
   // Only around Marrakech, for the color of its gardens and palm groves. March 16, 2026 had no clouds, and the winter rains had turned the ground green.
   ma: {
     area: [31.55, -8.09, 31.7, -7.9],

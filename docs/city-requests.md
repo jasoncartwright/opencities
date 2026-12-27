@@ -22,7 +22,7 @@ Once a day, by New York time, the first round also sends PostHog one event, `ema
 | The words and look of the emails | `site/src/lib/mail.ts`, and `mail.` in `site/src/i18n` |
 | The form and the most wanted cities | `site/src/components/wish.tsx` |
 | The page that the emails lead to | `site/src/app/wish` |
-| The world's cities, from Natural Earth (public domain) | `site/assets/cities`, made by `site/scripts/world-cities.mjs` |
+| The world's cities, from Natural Earth (public domain), with the large ones it lacks and other names from Wikidata (CC0) | `site/assets/cities`, made by `site/scripts/world-cities.mjs` |
 
 ## What to keep
 

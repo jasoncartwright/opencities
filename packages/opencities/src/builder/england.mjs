@@ -114,14 +114,40 @@ const once = (layer, center, half) => { const key = `${layer} ${center} ${half}`
 const around = ([s, w, n, e]) => ({ center: [(s + n) / 2, (w + e) / 2], half: Math.ceil(((n - s) * METERS) / 2) });
 
 /** The bare ground, for `ground` in a city's file: the middle of nine spots, or undefined where the survey has nothing. */
-export async function englandGround(box, say = () => {}) {
+export async function englandGround(box, say = () => {}, ways, { areas = false } = {}) {
   say("Reading bare ground from the Environment Agency's laser scan...");
   const { center, half } = around(box), CELL = 4, reach = half + 40, { up, n } = await heights("ground", center, reach, CELL), kx = METERS * Math.cos((center[0] * Math.PI) / 180);
+  if (areas) fillAreas(up, (await heights("last", center, reach, CELL)).up, n);
   return (lat, lon) => {
     const c = Math.floor(((lon - center[1]) * kx + reach) / CELL), r = Math.floor((reach - (lat - center[0]) * METERS) / CELL), seen = [];
     for (let j = Math.max(0, r - 1); j <= Math.min(n - 1, r + 1); j++) for (let i = Math.max(0, c - 1); i <= Math.min(n - 1, c + 1); i++) if (up[j * n + i] !== EMPTY) seen.push(up[j * n + i]);
     return seen.length ? seen.sort((a, b) => a - b)[seen.length >> 1] / 10 : undefined;
   };
+}
+
+/** Terraced houses in towns such as Bath have a basement, with a narrow yard dug out between them and the pavement. The scan shows that yard and the ground under the house at the basement's level, up to 3 m too low for the street. This fills both up to the ground around them. It only fills hollows, so a slope keeps its shape, and it changes nothing more than 8 m from a house. */
+export const englandStreets = (box, say, ways) => englandGround(box, say, ways, { areas: true });
+
+/** The same for `roofs`, so a house's height counts from the street and not from its basement. */
+export const englandStreetRoofs = (buildings, box, options) => englandRoofs(buildings, box, { ...options, areas: true });
+async function fromStreet({ up, n }, center, half) {
+  const CELL = 4, { up: bare, n: wide } = await heights("ground", center, half, CELL), street = bare.slice(); fillAreas(street, (await heights("last", center, half, CELL)).up, wide);
+  return { up: up.map((v, k) => { if (v === EMPTY) return v; const c = Math.min(wide - 1, Math.floor(Math.floor(k / n) / CELL)) * wide + Math.min(wide - 1, Math.floor((k % n) / CELL)); return Math.max(0, v - street[c] + bare[c]); }), n, half };
+}
+
+/** Fills hollows in a grid of heights: up to about 16 m wide beside a building, and 40 m wide under one. */
+export function fillAreas(up, last, n) {
+  const built = Uint8Array.from(up, (v, k) => (v !== EMPTY && last[k] !== EMPTY && last[k] - v > 30 ? 1 : 0));
+  // The highest, or with `sign` -1 the lowest, value within `r` cells, along rows and then along columns.
+  const most = (from, r, sign) => { let now = from; for (const [step, row] of [[1, n], [n, 1]]) { const out = new Int16Array(now.length); for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { let v = EMPTY; for (let q = Math.max(0, b - r); q <= Math.min(n - 1, b + r); q++) { const w = now[a * row + q * step]; if (w !== EMPTY && (v === EMPTY || w * sign > v * sign)) v = w; } out[a * row + b * step] = v; } now = out; } return now; };
+  const filled = (r) => most(most(up, r, 1), r, -1), beside = most(Int16Array.from(built), 2, 1), narrow = filled(2), wide = filled(5);
+  for (let k = 0; k < up.length; k++) if (beside[k] === 1 && up[k] !== EMPTY) up[k] = Math.max(up[k], built[k] ? wide[k] : narrow[k]);
+}
+
+/** Bare ground at 1 m around a spot, for `finer` in a city's file: meters above the sea, by meters east and north of the spot. */
+export async function englandFine(center, half) {
+  const { up, n } = await heights("ground", center, Math.ceil(half), 1), wide = Math.ceil(half);
+  return (x, y) => { const c = Math.floor(x + wide), r = Math.floor(wide - y), v = c < 0 || r < 0 || c >= n || r >= n ? EMPTY : up[r * n + c]; return v === EMPTY ? undefined : v / 10; };
 }
 
 /** What stands above the ground on a square meter grid around a center, in decimeters, for the roofs here and for a script that shapes one landmark. `layer` is "last" or "first". */
@@ -133,9 +159,10 @@ export async function above(layer, center, half) {
 }
 
 /** Every roof's gutter, ridge and shape, for `roofs` in a city's file. The scan has no colors, so roofs keep the ones of the city's style. */
-export async function englandRoofs(buildings, box, { center, drawn = [], say = () => {} } = {}) {
+export async function englandRoofs(buildings, box, { center, drawn = [], say = () => {}, areas = false } = {}) {
   say("Reading roofs from the Environment Agency's laser scan...");
-  return fitRoofs(buildings, { ...(await above("last", center, around(box).half)), center, drawn, say, paint: () => "", whose: "laser scan", newer: true, stepped: true });
+  const half = around(box).half, tall = await above("last", center, half);
+  return fitRoofs(buildings, { ...(areas ? await fromStreet(tall, center, half) : tall), center, drawn, say, paint: () => "", whose: "laser scan", newer: true, stepped: true });
 }
 
 /** Trees at the tops of their crowns, for `trees.read` in a city's file. The laser goes through a crown and not through a roof, so a spot counts as leaves where its first echo is well above its last. `most` trees stay, fewer of them farther from the center. */

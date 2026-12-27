@@ -13,6 +13,8 @@
   "explore": "Khám phá thành phố khác",
   "back": "Quay lại {place}",
   "unnamed": "Tòa nhà chưa có tên",
+  "site": "Công trường xây dựng",
+  "site.note": "Bản đồ cho thấy nơi đây đang được xây dựng. Hàng rào, cần cẩu và đống gạch vụn chỉ mang tính minh họa.",
   "search": "Tìm địa điểm",
   "search.all": "Tìm thành phố, công viên, tòa nhà hoặc cửa hàng",
   "search.hint": "Thành phố của bạn có ở đây không?",

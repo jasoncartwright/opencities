@@ -1,4 +1,5 @@
 import { nearPit, type Pit, pushIn } from "../pit.ts";
+import { FENCE_HEIGHT } from "../fence.mjs";
 import { tunnelAt, WALL_HALF, type Tunnel } from "../tunnel.ts";
 import type { Deck, DeckPaths, Ground } from "../hills.ts";
 import { inGate, type Solid } from "../pick.ts";
@@ -42,7 +43,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = `${i},${j}`, l = into.get(k); if (l) l.push(thing); else into.set(k, [thing]); }
   };
   const setSolids = (current: Solid[], roofAt: typeof roof) => {
-    roof = roofAt;
+    roof = (s, x, z) => s.site ? ground(x, z) + FENCE_HEIGHT : roofAt(s, x, z);
     walls.clear();
     for (const s of current) put(walls, s, s.box.min.x - 2, s.box.min.z - 2, s.box.max.x + 2, s.box.max.z + 2);
   };
@@ -96,7 +97,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
         // Far below or above this roof.
         if (s.low > y + CLIMB || !inside(s, x, z)) continue;
         const high = roof(s, x, z);
-        if (high > up && high <= y + (y > ground(x, z) + 2 ? CLIMB : STEP)) up = high;
+        if (high > up && high <= y + (s.site ? 0 : y > ground(x, z) + 2 ? CLIMB : STEP)) up = high;
       }
       return Math.max(up, bridge(x, y, z));
     },
@@ -110,7 +111,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
     push(p: { x: number; y: number; z: number }, radius: number, tall: number) {
       let touched = false;
       for (let round = 0; round < 3; round++) {
-        let moved = false;
+        let moved = false, lastX = 0, lastZ = 0;
         for (const s of at(walls, p.x, p.z)) {
           if (s.low > p.y + tall || s.high + 6 <= p.y) continue;
           let near = Infinity, nx = 0, nz = 0;
@@ -118,10 +119,23 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
           for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
             const ax = r[j].x, az = -r[j].y, dx = r[i].x - ax, dz = -r[i].y - az, t = Math.max(0, Math.min(1, ((p.x - ax) * dx + (p.z - az) * dz) / (dx * dx + dz * dz || 1)));
             const ox = p.x - ax - dx * t, oz = p.z - az - dz * t, d = Math.hypot(ox, oz);
+            if (s.site && d < 1e-6) { near = 0; nx = -dz; nz = dx; break; }
             if (d < near) { near = d; nx = ox; nz = oz; }
           }
           const isIn = inside(s, p.x, p.z);
           if (!isIn && near >= radius) continue;
+          if (s.site) {
+            if (p.y >= roof(s, p.x, p.z)) continue;
+            const k = (isIn && near ? -1 : 1) / (near || Math.hypot(nx, nz));
+            nx *= k; nz *= k;
+            // In a sharp corner, slide along the first fence instead of back through it.
+            const by = isIn ? radius + near : radius - near, dot = nx * lastX + nz * lastZ, turn = nx * lastZ - nz * lastX;
+            const along = dot < 0 && Math.abs(turn) > 1e-6 ? Math.max(-1, Math.min(1, -by * dot / turn)) : 0;
+            p.x += nx * by - nz * along; p.z += nz * by + nx * along;
+            lastX = nx; lastZ = nz;
+            moved = touched = true;
+            continue;
+          }
           // In a gate, people walk under the wall, and slide along its sides.
           const gate = s.gates?.flatMap((g) => { const at = inGate(g, p.x, p.y, p.z), room = g.half - radius; return at && room > 0 && Math.abs(at.side) < g.half ? [{ ...at, room }] : []; })[0];
           if (gate && Math.abs(gate.side) <= gate.room + 1e-6) continue;

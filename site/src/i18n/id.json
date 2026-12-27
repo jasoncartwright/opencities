@@ -13,6 +13,8 @@
   "explore": "Jelajahi kota lain",
   "back": "Kembali ke {place}",
   "unnamed": "Bangunan tanpa nama",
+  "site": "Lokasi pembangunan",
+  "site.note": "Peta menunjukkan bahwa ada pekerjaan konstruksi di sini. Pagar, derek, dan puing-puing ditampilkan hanya sebagai ilustrasi.",
   "search": "Cari tempat",
   "search.all": "Cari kota, taman, bangunan, atau toko",
   "search.hint": "Apakah kotamu ada di sini?",

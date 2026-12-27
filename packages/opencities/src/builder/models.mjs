@@ -34,14 +34,14 @@ const onLines = (models, p, found) => {
       return best;
     };
     const ends = road.ends.map((q) => nearest(...flat(q)).at);
-    return { nearest, most: road.width / 2, from: Math.min(...ends), to: Math.max(...ends) };
+    return { nearest, most: road.width / 2, across: road.across, from: Math.min(...ends), to: Math.max(...ends) };
   });
   return lines.length ? (x, y) => { for (const l of lines) { const n = l.nearest(x, y, l.most); if (n) return found(n, l); } } : undefined;
 };
 /** Measured road heights that models of bridges bring along, for `levels`: the height at a point, or undefined away from those bridges. */
 export const heightsAlong = (models, p) => onLines(models, p, (n) => n.up);
-/** Whether a model of a bridge already holds up the road at a point with its own piers, for `layOut`. Beyond the model's two ends, the map's own posts stay. */
-export const heldBy = (models, p) => onLines(models, p, (n, l) => n.at > l.from && n.at < l.to);
+/** Whether a model of a bridge already holds up the road at a point with its own piers, for `layOut`. Beyond the model's two ends, the map's own posts stay. `across` is the full width between the model's own walls, where it has shops or houses along the road. */
+export const heldBy = (models, p) => onLines(models, p, (n, l) => n.at > l.from && n.at < l.to && { across: l.across });
 
 /** The map's own path over a bridge that is closed to cars follows the line that a model measured, as wide as the model says, so people can walk all of it. It still starts and ends where the map has it, on the street. */
 export function overModels(ways, models, p) {

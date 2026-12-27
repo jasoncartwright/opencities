@@ -475,12 +475,12 @@ export function Walk({ onPhoto, places, found, area: areaId, box, layer, listen,
           </button>
         ))}
       </div>
-      <label className="mt-3 block text-[15px]">{t("walk.name")}
-        <select value={title ?? ""} onChange={(e) => setTitle(e.target.value === "" ? null : Number(e.target.value))} className="mt-1 block min-h-11 w-full rounded-lg border border-white/25 bg-[#232323] px-3 text-base text-white">
+      <label className="mt-3 flex flex-wrap items-center gap-x-3 text-[15px]">{t("walk.name")}
+        <select value={title ?? ""} onChange={(e) => setTitle(e.target.value === "" ? null : Number(e.target.value))} className="min-h-11 max-w-full rounded-lg border border-white/25 bg-[#232323] px-3 text-base text-white">
           <option value="">{t("walk.name.none")}</option>
           {names.map((x, n) => <option key={x} value={n}>{x}</option>)}
         </select>
-        <span className="mt-1 block text-[13px]">{t("walk.name.note")}</span>
+        <span className="mt-1 w-full text-[13px]">{t("walk.name.note")}</span>
       </label>
       <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 rounded-b-xl bg-[#0a0a0a] px-4 pt-3 pb-4">
       {LIVE && !dressing && <div>

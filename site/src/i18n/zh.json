@@ -13,6 +13,8 @@
   "explore": "探索其他城市",
   "back": "返回{place}",
   "unnamed": "未命名建筑",
+  "site": "建筑工地",
+  "site.note": "地图显示这里正在施工。围挡、塔吊和建筑废料仅作示意。",
   "search": "搜索地点",
   "search.all": "搜索城市、公园、建筑或商店",
   "search.hint": "这里有你的城市吗？",

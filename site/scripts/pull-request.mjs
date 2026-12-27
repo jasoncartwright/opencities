@@ -25,6 +25,38 @@ export async function mergeOf(head, main, cwd) {
   return (await list("--first-parent")).findLast((c) => after.has(c)) ?? null;
 }
 
+// Checks and the deploy in one question. GitHub counts these apart from `gh api repos/...`, whose limit all sessions share.
+const QUESTION = `query($owner: String!, $name: String!, $sha: GitObjectID!) { repository(owner: $owner, name: $name) { object(oid: $sha) { ... on Commit { statusCheckRollup { contexts(first: 100) { nodes {
+  __typename ... on CheckRun { name status conclusion } ... on StatusContext { context state } } } } } } } }`;
+/** What GitHub says about a commit: `checks` once all have finished, each with its name and result, and `deploy` once it is over. Until then they are null. */
+export function stateOf(answer) {
+  const all = answer?.data?.repository?.object?.statusCheckRollup?.contexts?.nodes ?? [], runs = all.filter((n) => n.__typename === "CheckRun"), said = all.filter((n) => n.__typename === "StatusContext").map((n) => n.state.toLowerCase());
+  return {
+    checks: runs.length && runs.every((r) => r.status === "COMPLETED") ? runs.map((r) => ({ name: r.name, result: (r.conclusion ?? "").toLowerCase() })) : null,
+    deploy: said.find((s) => s === "failure" || s === "error") ?? (said.length && said.every((s) => s === "success") ? "success" : null),
+  };
+}
+/** Asks GitHub once. Null means that it refused, or couldn't be reached. */
+export async function askGitHub(commit, cwd) {
+  const [owner, name] = REPO.split("/"), r = await run("gh", ["api", "graphql", "-f", `query=${QUESTION}`, "-f", `owner=${owner}`, "-f", `name=${name}`, "-f", `sha=${commit}`], { cwd });
+  try { return r.ok ? stateOf(JSON.parse(r.said)) : null; } catch { return null; }
+}
+/** Looks every 30 seconds until the checks and the deploy are over, or the time is up. After a refusal it waits a minute, because asking again at once only makes it worse. */
+export function watch(ask, { minutes = 8, sleep = wait, now = Date.now, say = console.log } = {}) {
+  let tellDeploy, told = false;
+  const found = { checks: null, deploy: null }, deploy = new Promise((r) => { tellDeploy = r; });
+  const checks = (async () => {
+    for (const end = now() + minutes * 60_000; ;) {
+      const a = await ask();
+      if (a) { found.checks ??= a.checks; found.deploy ??= a.deploy; } else if (!told) { told = true; say("GitHub refused or did not answer, so this waits a minute before it asks again."); }
+      if (found.deploy) tellDeploy(found.deploy);
+      if ((found.checks && found.deploy) || now() > end) { tellDeploy(found.deploy); return found.checks; }
+      await sleep(a ? 30_000 : 60_000);
+    }
+  })();
+  return { deploy, checks };
+}
+
 /** Checks don't depend on each other, so they run at the same time. */
 export async function checks(cwd, places, env) {
   const list = [...places.map((p) => [`check ${p}`, ["run", "-s", "check", "--", `places/${p}`]]), ...places.map((p) => [`neighbors ${p}`, ["run", "-s", "neighbors", "--", p]]), ["tests", ["test"]], ["typecheck", ["run", "-s", "typecheck", "-w", "site"]]];

@@ -144,3 +144,10 @@ test("two tracks on one viaduct stay level, clear the street beneath, and are to
   assert.ok(decks.length === 2 && decks.every(([w]) => w < 4));
   assert.ok(roads.every(([w]) => w > 0), "tracks on the ground aren't drawn as streets");
 });
+
+test("a short bridge between quay walls keeps the height of its model", () => {
+  // The street is 9 m above a river 40 m wide. Only its two ends stand on the quays.
+  const ground = ([x]) => (Math.abs(x) < 21 ? 0 : 9), wet = ([x]) => Math.abs(x) < 20;
+  const r = solve([way("tertiary", [[-300, 0], [-26, 0], [-22, 0]]), bridge("tertiary", [[-22, 0], [0, 0], [22, 0]]), way("tertiary", [[22, 0], [26, 0], [300, 0]])], { ground, wet, known: [{ height: 9, near: () => true }] });
+  const high = r.V.map((v, i) => [v.x, r.h[i]]).filter(([x]) => Math.abs(x) < 23).map(([, h]) => h); assert.ok(high.length && Math.min(...high) > 7.5, high.join(" "));
+});

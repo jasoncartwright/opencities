@@ -13,6 +13,8 @@
   "explore": "Diğer şehirleri keşfet",
   "back": "Geri dön: {place}",
   "unnamed": "Adsız bina",
+  "site": "İnşaat alanı",
+  "site.note": "Haritaya göre burada inşaat sürüyor. Çit, vinç ve molozlar yalnızca örnek olarak gösterilmiştir.",
   "search": "Yer ara",
   "search.all": "Şehir, park, bina veya dükkân ara",
   "search.hint": "Şehrin burada mı?",

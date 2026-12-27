@@ -13,6 +13,8 @@
   "explore": "Andere Städte entdecken",
   "back": "Zurück zu {place}",
   "unnamed": "Gebäude ohne Namen",
+  "site": "Baustelle",
+  "site.note": "Laut Karte wird hier gebaut. Der Bauzaun, der Kran und der Bauschutt dienen nur der Veranschaulichung.",
   "search": "Orte suchen",
   "search.all": "Stadt, Park, Gebäude oder Geschäft suchen",
   "search.hint": "Ist deine Stadt dabei?",

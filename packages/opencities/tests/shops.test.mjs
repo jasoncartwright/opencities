@@ -79,6 +79,12 @@ function signFixture(t, centers) {
   return { shops, blocks, follow };
 }
 
+test("a fence never gets a shop sign, even when its uphill end is tall enough", (t) => {
+  const { shops, blocks, follow } = signFixture(t, [0]);
+  follow([{ ...blocks[0], site: true }]);
+  assert.equal(shops.count(), 0);
+});
+
 test("a streamed shop sign follows its wall arriving, leaving and returning", (t) => {
   const { shops, blocks, follow } = signFixture(t, [0]);
   follow([]);

@@ -67,7 +67,10 @@ async function open(head, folder, place) {
     for (const [group, id] of rows.x ?? []) rows.p = [...rows.p.filter((r) => r[8] !== group), ...json(join(files, `${id}.json`))];
     if (rows.s) rows.p.push(...json(join(files, `${key}-small.json`)).p);
     Object.assign(known, rows.k);
-    if (rows.m?.length) throw new Error(`${head.id} has 3D landmarks, which the shared map can't show yet`);
+    for (const [, model] of rows.m ?? []) {
+      if (!model.site) throw new Error(`${head.id} has 3D landmarks, which the shared map can't show yet`);
+      add("sites", model.id, [[model.id, ...model.site.flat()]], model.site, 0);
+    }
     for (const r of rows.b) add("b", r[1], [r], two(r.slice(3)), r[2] / 2);
     for (const kind of ["p", "t"]) {
       const groups = new Map();
@@ -142,7 +145,7 @@ export function fullTile(box, places, things) {
   const towns = new Map(), town = (place) => towns.get(place.style) ?? towns.set(place.style, { style: place.style, b: [], p: [], t: [], s: [], k: {} }).get(place.style);
   for (const t of things) {
     const own = town(t.place), to = stepsIn(box, t.place);
-    for (const r of t.rows) own[t.kind].push(moved(r, { b: 3, p: 10, t: 10, s: 1 }[t.kind], to));
+    for (const r of t.rows) (own[t.kind] ??= []).push(moved(r, { b: 3, p: 10, t: 10, s: 1, sites: 1 }[t.kind], to));
     if (t.place.known[t.id]) own.k[t.id] = t.place.known[t.id];
   }
   const decks = [], around = [], posts = [], trees = [];
@@ -167,7 +170,7 @@ const steps = (list) => list.map((v, i) => v - (i ? list[i - 1] : 0));
 export function simpleTile(zoom, box, places, cells) {
   const keep = KEEP[zoom], blocks = {};
   for (const [cell, things] of cells) for (const t of things) {
-    if (t.kind === "s" || (t.high < keep.tall && t.size < keep.wide)) continue;
+    if (t.kind === "s" || t.kind === "sites" || (t.high < keep.tall && t.size < keep.wide)) continue;
     const to = stepsIn(box, t.place), r = t.rows.reduce((a, b) => (t.kind === "b" || areaOf(two(b.slice(10))) <= areaOf(two(a.slice(10))) ? a : b));
     ((blocks[cell] ??= {})[t.place.style] ??= []).push(t.kind === "b" ? moved(r, 3, to) : [r[8] % 1e6, r[9], Math.round(t.high * 2), ...two(r.slice(10)).flatMap(to)]);
   }
