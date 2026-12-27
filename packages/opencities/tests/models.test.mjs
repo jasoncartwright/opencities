@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundFrom, knownBridges } from "../src/builder/bridges.mjs";
 import { project, simplify } from "../src/builder/geo.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
+import { cornersOf, coverOf, floorsOver, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
@@ -201,4 +201,18 @@ test("a court is paving, which counts only when asked for", async () => {
   assert.equal(coverOf(court, [0, 0])([5, 5]), false);
   assert.equal(coverOf(court, [0, 0], true)([5, 5]), true);
   assert.deepEqual(coverOf(court, [0, 0], true).box, [0, 0, 40, 40]);
+});
+
+test("a bridge's model says how wide people can walk beside its road", () => {
+  const along = [[...at(-80, 0), 8], [...at(-20, 0), 11], [...at(20, 0), 12], [...at(80, 0), 9]], road = { height: 12, width: 8, floor: 14, ends: [at(-50, 0), at(50, 0)], along };
+  const decks = [[8, 0, 0, 1, 9, 9, 1]], paths = floorsOver([{ road }, { road: { ...road, floor: undefined } }, {}], p, decks, undefined);
+  assert.deepEqual(paths, { 1: "model" });
+  assert.equal(decks.length, 2);
+  const [width, ...line] = decks[1], spots = Array.from({ length: line.length / 3 }, (_, i) => line.slice(i * 3, i * 3 + 3));
+  assert.equal(width, 14);
+  assert.equal(spots.length, 4);
+  // It ends with the model, at the road's own height there. A scene counts in half meters.
+  assert.ok(Math.abs(Math.hypot(spots[0][0] - spots.at(-1)[0], spots[0][1] - spots.at(-1)[1]) - 200) < 2);
+  assert.ok(Math.abs(spots[0][2] - 19) < 0.1 && Math.abs(spots.at(-1)[2] - 21) < 0.1);
+  assert.equal(floorsOver([{}], p, decks, undefined), undefined);
 });

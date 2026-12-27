@@ -5,7 +5,7 @@ import { groundFrom } from "./bridges.mjs";
 import { platforms } from "./copenhagen-streets.mjs";
 import { readExtract } from "./extract.mjs";
 import { boxOf, inside, project, simplify } from "./geo.mjs";
-import { heightsAlong, heldBy, isOpen, overModels } from "./models.mjs";
+import { floorsOver, heightsAlong, heldBy, isOpen, overModels } from "./models.mjs";
 import { overpass, RECENT } from "./net.mjs";
 import { writeRoadFacts } from "./road-facts.mjs";
 import { layOut, levels, RAILS, railsIn } from "./roads.mjs";
@@ -40,9 +40,10 @@ export async function refreshRoads(folder, say = () => {}, read) {
   const old = scene.decks ?? [], seen = /scan|lidar/i.test(place.heights ?? "") && old.length ? heightsOf(old) : undefined;
   const { roads, decks, banks, posts, deckPaths, oneWay, counts } = roadsOf(ways, scene, p, { known, seen, along: heightsAlong(models, p), held: heldBy(models, p) }), thin = old.map((d, i) => [d, scene.deckColors?.[i] ?? ""]).filter(([d]) => d[0] < 2);
   if (paths) platforms(decks, deckPaths, models);
+  const pathsOn = floorsOver(models, p, decks, deckPaths);
   // Some places leave the color of a bridge with cables to the viewer, which knows it. An empty color here would paint over that.
   const plain = !scene.deckColors && thin.length > 0;
-  Object.assign(scene, { roads, decks: [...decks, ...thin.map(([d]) => d)], deckColors: plain ? undefined : [...decks.map(() => ""), ...thin.map(([, c]) => c)], banks, posts, deckPaths, oneWay });
+  Object.assign(scene, { roads, decks: [...decks, ...thin.map(([d]) => d)], deckColors: plain ? undefined : [...decks.map(() => ""), ...thin.map(([, c]) => c)], banks, posts, deckPaths: pathsOn, oneWay });
   writeFileSync(join(folder, "scene.json"), JSON.stringify(scene));
   if (paths && place.counts && place.counts.bridges !== decks.length) {
     place.counts.bridges = decks.length;

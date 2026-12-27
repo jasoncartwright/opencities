@@ -35,7 +35,7 @@ const BRIDGES = {
     abutment(b, STONE, { from: FROM, to: ends[0], W, E, D, trim: TRIM }); abutment(b, STONE, { from: ends[1], to: TO, W, E, D, trim: TRIM });
     for (const [v, w] of [[W, -1], [E, 1]]) { long(TRIM, FROM, TO, ...edge(v, w, 0.4, 0.4), (u) => D(u) - 0.45, (u) => D(u) + 0.08, 8); for (const [p] of pieces(FROM, TO, 1.6)) box(TRIM, p + 0.5, p + 0.95, ...edge(v, w, 0.32, 0), (u) => D(u) - 0.8, (u) => D(u) - 0.42, { top: false }); parapet(b, { from: FROM, to: TO, v: v + w * 0.05, w, D, kind: "wall", color: STONE, trim: TRIM, high: 1.25, thick: 0.45, gaps: PIERS.map(([u]) => [u - 1.4, u + 1.4]) }); for (const u of [ends[0] - 2, 22, 70, 117, ends[1] + 2]) lamp(b, u, v, D(u) + 1.25, { color: IRON, high: 4.2 }); }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 4, under: DARK, thick: 0.6 });
-    return [b, { id: "putney-bridge", name: "Putney Bridge", building: "w376986982", road: road(b, D, [FROM, TO], 24), notes: MEASURED }];
+    return [b, { id: "putney-bridge", name: "Putney Bridge", building: "w376986982", road: road(b, D, [FROM, TO], 24, 0, E - W - 0.9), notes: MEASURED }];
   },
   /** The bridge of 1940: three spans of blue steel girders, deep over the piers and thin in the middle. */
   wandsworth() {
@@ -56,7 +56,7 @@ const BRIDGES = {
     for (const u of PIERS) { rise(GRANITE, (o) => boat(u, 2.6, W + 1, E - 1, 2.6, o), [[0.5, -5], [0.3, 1.6], [0, 1.8], [0, low(u) - 1.3]]); rise(TRIM, (o) => boat(u, 2.6, W + 1, E - 1, 2.6, o), [[0.2, low(u) - 1.4], [0.2, low(u) - 0.9]]); for (let i = 0; i <= 6; i++) { const v = W + 0.35 + ((E - W - 0.7) * i) / 6; box(IRON, u - 0.8, u + 0.8, v - 0.4, v + 0.4, low(u) - 0.95, low(u) + 0.05); } }
     for (const [p, q, a] of [[FROM, ends[0] + 0.6, 1], [ends[1] - 0.6, TO, -1]]) { abutment(b, GRANITE, { from: p, to: q, W, E, D, trim: TRIM }); const u = a > 0 ? q - 2 : p + 2; for (const [v, w] of [[W, -1], [E, 1]]) { box(TRIM, u - 1.3, u + 1.3, ...edge(v, w, 0.75, 0.75), -1, D(u) + 1.7); box(GRANITE, u - 1.5, u + 1.5, ...edge(v, w, 0.95, 0.95), D(u) + 1.6, D(u) + 1.95); } }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 3, under: DEEP, thick: 0.7 });
-    return [b, { id: "wandsworth-bridge", name: "Wandsworth Bridge", building: "w376243939", road: road(b, D, [FROM, TO], 18.6), notes: "The road's height, the bridge's width and its two piers are measured. The girders' depth, their panels, the lamps and the blues are read from open photos, and their sizes are estimated." }];
+    return [b, { id: "wandsworth-bridge", name: "Wandsworth Bridge", building: "w376243939", road: road(b, D, [FROM, TO], 18.6, 0, E - W - 0.9), notes: "The road's height, the bridge's width and its two piers are measured. The girders' depth, their panels, the lamps and the blues are read from open photos, and their sizes are estimated." }];
   },
   /** Bazalgette's bridge of 1890: five iron arches with gold leaves in the corners. */
   battersea() {
@@ -77,7 +77,7 @@ const BRIDGES = {
     for (const [v, w] of [[W, -1], [E, 1]]) { parapet(b, { from: FROM, to: TO, v: v + w * 0.08, w, D, kind: "posts", color: CORNICE, trim: IRON, fill: CORNICE, high: 1.2, thick: 0.26, step: 0.42, gaps: PIERS.map((u) => [u - 1.25, u + 1.25]) }); for (const [p, q] of spans) lamp(b, (p + q) / 2, v, D((p + q) / 2) + 1.2, { color: LAMP, high: 3.6 }); }
     abutment(b, GRANITE, { from: FROM, to: ends[0], W, E, D, trim: TRIM }); abutment(b, GRANITE, { from: ends[1], to: TO, W, E, D, trim: TRIM });
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 2.9, under: DARK });
-    return [b, { id: "battersea-bridge", name: "Battersea Bridge", building: "w378295022", road: road(b, D, [FROM, TO], 14), notes: MEASURED }];
+    return [b, { id: "battersea-bridge", name: "Battersea Bridge", building: "w378295022", road: road(b, D, [FROM, TO], 14, 0, E - W - 0.9), notes: MEASURED }];
   },
   /** Rowland Ordish's bridge of 1873, held by straight iron stays and by cables, with two piers that were added in the middle a century later. */
   albert() {
@@ -123,7 +123,7 @@ const BRIDGES = {
     for (const u of [-50.5, 170.5]) for (const w of [-1, 1]) { const o = (r) => ring(u, w * 7.7, r, 8, r, 0.5), y = D(u); rise("ashlar #a79f8f", o, [[1.75, -3], [1.75, y]]); rise(CREAM, o, [[1.55, y], [1.55, y + 2.75]]); rise(DARK, o, [[1.95, y + 2.7], [1.95, y + 2.9], [0.9, y + 3.6], [0.5, y + 3.75], [0.5, y + 4.1], [0.05, y + 4.6]]); for (let k = 0; k < 8; k++) { const a = ((k + 0.5) * PI) / 4 + PI / 8 - PI / 8, c = ((k + 1) * PI) / 4, r = 1.55 * cos(PI / 8) + 0.02, at = (s, z) => [u + r * cos(c) - s * sin(c), w * 7.7 + r * sin(c) + s * cos(c), z]; flat("glass #55626a", [at(-0.32, y + 1.2), at(0.32, y + 1.2), at(0.32, y + 2.3), at(-0.32, y + 2.3)], [cos(c), sin(c), 0]); } }
     for (const u of [-30, 30, 61, 92, 152]) for (const w of [-1, 1]) lamp(b, u, w * 6.45, D(u) + 1.25, { color: CREAM, arms: 1, high: 2.7, base: 0.16, big: 0.26 });
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 2.2, under: DARK });
-    return [b, { id: "albert-bridge", name: "Albert Bridge", building: "w378295023", road: road(b, D, [FROM, TO], 12.6), notes: "The road, the four towers, the curve of the cables and their heights are measured from the scan, and the piers stand where OpenStreetMap has them. The stays, the columns of the towers, the panels, the toll booths, the bulbs and the colors are read from open photos, and their sizes are estimated." }];
+    return [b, { id: "albert-bridge", name: "Albert Bridge", building: "w378295023", road: road(b, D, [FROM, TO], 12.6, 0, E - W - 0.9), notes: "The road, the four towers, the curve of the cables and their heights are measured from the scan, and the piers stand where OpenStreetMap has them. The stays, the columns of the towers, the panels, the toll booths, the bulbs and the colors are read from open photos, and their sizes are estimated." }];
   },
   /** The suspension bridge of 1937, with cables in six-sided bundles and footways outside the towers. */
   chelsea() {
@@ -154,7 +154,7 @@ const BRIDGES = {
     for (const t of T) { rise(GRANITE, (o) => boat(t, 3, W + 1.4, E - 1.4, 3, o), [[0.6, -5], [0.3, 6.4]]); rise(TRIM, (o) => boat(t, 3, W + 1.4, E - 1.4, 3, o), [[0.5, 6.3], [0.5, 7], [0.1, 7.6]]); box("paint #5b5f60", t - 1.3, t + 1.3, -1.2, 1.2, 7.5, D(t) - 2); }
     abutment(b, GRANITE, { from: FROM, to: ends[0], W, E, D, trim: TRIM }); abutment(b, GRANITE, { from: ends[1], to: TO, W, E, D, trim: TRIM });
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 4.7, under: SHADE, thick: 0.75 });
-    return [b, { id: "chelsea-bridge", name: "Chelsea Bridge", building: "w257000703", road: road(b, D, [FROM, TO], 25), notes: "The road, the four towers, the curve of the cables and their heights are measured from the scan, and the piers stand where OpenStreetMap has them. The hangers, the girders, the railings, the lamps, the entrance posts and the colors are read from open photos, and their sizes are estimated." }];
+    return [b, { id: "chelsea-bridge", name: "Chelsea Bridge", building: "w257000703", road: road(b, D, [FROM, TO], 25, 0, E - W - 0.9), notes: "The road, the four towers, the curve of the cables and their heights are measured from the scan, and the piers stand where OpenStreetMap has them. The hangers, the girders, the railings, the lamps, the entrance posts and the colors are read from open photos, and their sizes are estimated." }];
   },
   /** The steel bridge of 1906, painted red, white, blue and yellow, with eight bronze women on its piers. */
   vauxhall() {
@@ -179,7 +179,7 @@ const BRIDGES = {
     for (const [v, w] of [[W, -1], [E, 1]]) { parapet(b, { from: ends[0], to: ends[1], v: v + w * 0.1, w, D, kind: "posts", trim: RED, fill: YELLOW, color: RED, high: 1.35, thick: 0.3, step: 0.36, bay: 3.2, gaps: PIERS.map((u) => [u - 1.75, u + 1.75]) }); for (const [p, q] of spans) for (const f of [0.25, 0.75]) { const u = p + (q - p) * f; lamp(b, u, v - w * 0.1, D(u) + 1.35, { color: IRON, arms: 1, high: 6.4, base: 0.13 }); } }
     for (const [p, q, u] of [[FROM, ends[0], ends[0] - 2.4], [ends[1], TO, ends[1] + 2.4]]) { abutment(b, GRANITE, { from: p, to: q, W, E, D, trim: TRIM }); for (const [v, w] of [[W, -1], [E, 1]]) { parapet(b, { from: p, to: q, v: v + w * 0.1, w, D, kind: "wall", color: GRANITE, trim: TRIM, high: 1.3, thick: 0.4, gaps: [[u - 2, u + 2]] }); rise(GRANITE, (o) => rect(u - 2, u + 2, ...edge(v, w, 1.4, 1), o), [[0.2, -3], [0.2, D(u) - 0.2], [0, D(u)], [0, D(u) + 2.1]]); rise(TRIM, (o) => rect(u - 2, u + 2, ...edge(v, w, 1.4, 1), o), [[0.25, D(u) + 2], [0.25, D(u) + 2.35], [-0.6, D(u) + 2.7]]); } }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 2.6, under: DARK });
-    return [b, { id: "vauxhall-bridge", name: "Vauxhall Bridge", building: "w378283142", road: road(b, D, [FROM, TO], 23), notes: `${MEASURED} The eight bronze statues are simple standing figures.` }];
+    return [b, { id: "vauxhall-bridge", name: "Vauxhall Bridge", building: "w378283142", road: road(b, D, [FROM, TO], 23, 0, E - W - 0.9), notes: `${MEASURED} The eight bronze statues are simple standing figures.` }];
   },
   /** The steel bridge of 1932, red like the benches of the House of Lords, with a pair of obelisks at each end. */
   lambeth() {
@@ -206,7 +206,7 @@ const BRIDGES = {
       const c = v + w * 0.3, y = D(u), o = (r) => rect(u - r, u + r, c - r, c + r); stack(GRANITE, [[o(1.35), -2], [o(1.35), y + 2.2]]); stack(TRIM, [[o(1.35), y + 2.1], [o(1.55), y + 2.3], [o(1.55), y + 2.6], [o(1.05), y + 2.9]]); stack(GRANITE, [[o(0.95), y + 2.8], [o(0.62), y + 9.6], [o(0.42), y + 10]]); stack(TRIM, [[ring(u, c, 0.32, 8), y + 10], [ring(u, c, 0.5, 8), y + 10.4], [ring(u, c, 0.46, 8), y + 10.9], [ring(u, c, 0.2, 8), y + 11.4], [ring(u, c, 0.03, 8), y + 11.7]]);
     } }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 3.2, under: DARK });
-    return [b, { id: "lambeth-bridge", name: "Lambeth Bridge", building: "w378460900", road: road(b, D, [FROM, TO], 18.4), notes: MEASURED }];
+    return [b, { id: "lambeth-bridge", name: "Lambeth Bridge", building: "w378460900", road: road(b, D, [FROM, TO], 18.4, 0, E - W - 0.9), notes: MEASURED }];
   },
   /** Thomas Page's bridge of 1862: seven flat iron arches, green like the benches of the House of Commons, with details by Charles Barry. */
   westminster() {
@@ -235,7 +235,7 @@ const BRIDGES = {
     for (const [v, w] of [[W, -1], [E, 1]]) parapet(b, { from: ends[0], to: ends[1], v: v + w * 0.1, w, D, kind: "quatrefoil", color: PALE, trim: GREEN, fill: DARK, high: 1.2, thick: 0.26, step: 0.95, bay: 3.8, gaps: [...PIERS, ends[0] - 1.5, ends[1] + 1.5].map((u) => [u - 1, u + 1]) });
     for (const [p, q] of [[FROM, ends[0]], [ends[1], TO]]) { abutment(b, GRANITE, { from: p, to: q, W, E, D, trim: TRIM }); for (const [v, w] of [[W, -1], [E, 1]]) parapet(b, { from: p, to: q, v: v + w * 0.1, w, D, kind: "wall", color: GRANITE, trim: TRIM, high: 1.25, thick: 0.45, gaps: [[ends[0] - 2.5, ends[0] - 0.5], [ends[1] + 0.5, ends[1] + 2.5]] }); }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 4.4, under: DARK });
-    return [b, { id: "westminster-bridge", name: "Westminster Bridge", building: "r19306462", road: road(b, D, [FROM, TO], 25.4), notes: MEASURED }];
+    return [b, { id: "westminster-bridge", name: "Westminster Bridge", building: "r19306462", road: road(b, D, [FROM, TO], 25.4, 0, E - W - 0.9), notes: MEASURED }];
   },
   /** Joseph Cubitt's bridge of 1869: five iron arches in red and white, and piers with stout granite columns that carry small stone balconies. */
   blackfriars() {
@@ -263,7 +263,7 @@ const BRIDGES = {
     }
     for (const [p, q] of [[FROM, ends[0]], [ends[1], TO]]) { abutment(b, STONE, { from: p, to: q, W, E, D, trim: PORT }); for (const [v, w] of [[W, -1], [E, 1]]) parapet(b, { from: p, to: q, v: v + w * 0.15, w, D, kind: "wall", color: PORT, trim: PORT, high: 1.2, thick: 0.45, gaps }); }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 4.2, under: DARK });
-    return [b, { id: "blackfriars-bridge", name: "Blackfriars Bridge", building: "w123464163", road: road(b, D, [FROM, TO], 32), notes: MEASURED }];
+    return [b, { id: "blackfriars-bridge", name: "Blackfriars Bridge", building: "w123464163", road: road(b, D, [FROM, TO], 32, 0, E - W - 0.9), notes: MEASURED }];
   },
   /** The steel bridge of 1921 with Sir Ernest George's stone towers on its piers, green and yellow. */
   southwark() {
@@ -291,7 +291,7 @@ const BRIDGES = {
     }
     for (const [p, q, u] of [[FROM, ends[0], ends[0] - 1.6], [ends[1], TO, ends[1] + 1.6]]) { abutment(b, STONE, { from: p, to: q, W, E, D, trim: TRIM }); for (const [v, w] of [[W, -1], [E, 1]]) { parapet(b, { from: p, to: q, v: v + w * 0.08, w, D, kind: "wall", color: STONE, trim: TRIM, high: 1.3, thick: 0.45, gaps: [[u - 1.5, u + 1.5]] }); const r = (o) => rect(u - 1.5, u + 1.5, ...edge(v, w, 0.9, 0.55), o); rise(STONE, r, [[0, -2], [0, D(u) + 2]]); rise(TRIM, r, [[0.2, D(u) + 1.9], [0.2, D(u) + 2.25], [-0.5, D(u) + 2.6]]); } }
     deck(b, { from: FROM, to: TO, D, W, E, kerb: 2.8, under: DARK });
-    return [b, { id: "southwark-bridge", name: "Southwark Bridge", building: "w2700151", road: road(b, D, [FROM, TO], 17), notes: MEASURED }];
+    return [b, { id: "southwark-bridge", name: "Southwark Bridge", building: "w2700151", road: road(b, D, [FROM, TO], 17, 0, E - W - 0.9), notes: MEASURED }];
   },
 };
 

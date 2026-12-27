@@ -23,7 +23,7 @@ import { layOut, levels, ROADS } from "./roads.mjs";
 import { BEACHES, sandIn } from "./sand.mjs";
 import { heightOf, isRuin, number, ROOFS, rowOf, solemn, STONE, underside } from "./sections.mjs";
 import { cut, slits, piecesOf, roofRow, sharedWalls } from "./mansard.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "./models.mjs";
+import { cornersOf, coverOf, floorsOver, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "./models.mjs";
 import { clip, clipLine, join, landFrom } from "./shapes.mjs";
 import { spreadsTrees } from "./records.mjs";
 import { onRoads, standing, within } from "./standing.mjs";
@@ -486,10 +486,11 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   // Every road's height, worked out from what it crosses.
   const up = groundFrom(hills);
   const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: heightsAlong(models, p) });
-  const { roads: paved, decks, banks, posts, deckPaths, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
+  const { roads: paved, decks, banks, posts, deckPaths: laid, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
   // Paths come first in the list.
   oneWay.roads = oneWay.roads.map((i) => i + roads.length);
-  platforms(decks, deckPaths, models);
+  platforms(decks, laid, models);
+  const deckPaths = floorsOver(models, p, decks, laid);
   roads.push(...paved);
   /** The raised road nearest a point in half meters. */
   const heightAt = (q, within = 60) => { let best = within, v = null; for (const [, ...f] of decks) for (let i = 0; i < f.length; i += 3) { const d = Math.hypot(q[0] - f[i], q[1] - f[i + 1]); if (d < best) [best, v] = [d, f[i + 2] / 2]; } return v; };

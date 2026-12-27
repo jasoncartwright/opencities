@@ -150,8 +150,8 @@ async function put(s, o) {
 /** The place, or the .glb file for a look at one bridge, and the map's lowest ground, from which a model's road counts its heights. */
 export const place = process.argv[2] ?? "places/gb/london";
 const LOW = place.endsWith(".glb") ? 0 : JSON.parse(readFileSync(join(place, "scene.json"), "utf8")).hills.low;
-/** The line that the map's street follows over a bridge: [lat, lon, height above the map's lowest ground]. It runs on past both ends, down to the street. */
-export const road = (b, D, [from, to], width, v = 0) => ({ height: +(b.zero + 0.2 - LOW).toFixed(2), width, ends: [b.spot(from, v), b.spot(to, v)], along: pieces(D.from, D.to, 10).flatMap(([p, q], i, all) => (i === all.length - 1 ? [p, q] : [p])).map((u) => [...b.spot(u, v), +(D(u) - LOW).toFixed(2)]) });
+/** The line that the map's street follows over a bridge: [lat, lon, height above the map's lowest ground]. It runs on past both ends, down to the street. `floor` is how wide people can walk, footways included. */
+export const road = (b, D, [from, to], width, v = 0, floor) => ({ height: +(b.zero + 0.2 - LOW).toFixed(2), width, ...(floor && { floor: +max(floor, width).toFixed(1) }), ends: [b.spot(from, v), b.spot(to, v)], along: pieces(D.from, D.to, 10).flatMap(([p, q], i, all) => (i === all.length - 1 ? [p, q] : [p])).map((u) => [...b.spot(u, v), +(D(u) - LOW).toFixed(2)]) });
 /** The height of a road from the scan's profile, evened out so it doesn't jump from one reading to the next. */
 export const smooth = (list) => { const f = between(list), g = (u) => (f(u - 8) + f(u - 4) + 2 * f(u) + f(u + 4) + f(u + 8)) / 6; return Object.assign(g, { from: list[0][0], to: list.at(-1)[0] }); };
 /** Draws every bridge in a list, or only those named after the place. */

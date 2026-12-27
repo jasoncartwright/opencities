@@ -86,7 +86,7 @@ const BRIDGES = {
   },
   /** The bridge of 1886 by Sir John Wolfe Barry and Henry Marc Brunel: five iron arches, now with a station on top, beside the red columns of the bridge of 1864. The station is a plain shape, because its design is recent. */
   blackfriars() {
-    const BLUE = "paint #8fa3ad", WHITE = "paint #d5d8d4", DARK = "paint #46525a", STONE = "ashlar #a69d8b", TRIM = "stone #bcb4a2", FOOT = "ashlar #787060", RED = "paint #a8372f", DEEP = "paint #7e2a26", ROOF = "metal #c9cdcf", UNDER = "paint #a9adae", POST = "paint #b9bdbf";
+    const BLUE = "paint #8fa3ad", WHITE = "paint #d5d8d4", DARK = "paint #46525a", STONE = "ashlar #a69d8b", TRIM = "stone #bcb4a2", FOOT = "ashlar #787060", RED = "paint #a8372f", DEEP = "paint #7e2a26", ROOF = "paint #6f7880", UNDER = "paint #a9adae", POST = "paint #b9bdbf";
     const R = smooth([[-130, 13.4], [-75, 13.42], [0, 13.5], [200, 13.5], [270, 13.55], [300, 13.6]]), [W, E] = [-9.8, 26.6], b = frame({ from: [51.509075, -0.103154], facing: 88.62, middle: 91, zero: R(91) - 0.2 }), { box, long, rod, rise, stack, sheet, flat } = b;
     const PIERS = [0, 59.6, 122.3, 181.7], H = 2.4, FROM = -76, TO = 233, ends = [-50, 199], stops = [ends[0], ...PIERS.flatMap((u) => [u - H, u + H]), ends[1]], spans = stops.flatMap((u, i) => (i % 2 ? [] : [[u, stops[i + 1]]])), D = (u) => R(u) + 0.7;
     floor(b, { from: FROM, to: TO, W: W + 0.3, E: E - 0.3, R, under: DARK });

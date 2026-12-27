@@ -186,7 +186,7 @@ export function buildBeyond(beyond: Beyond, hills: Hills, ground: Ground, wild: 
 }
 
 /** By deck index. Only the striped road also carries cars. */
-export type DeckPaths = Partial<Record<number, "walk" | "cycle" | "orange" | "shared" | "circle" | "lanes">>;
+export type DeckPaths = Partial<Record<number, "walk" | "cycle" | "orange" | "shared" | "circle" | "lanes" | "model">>;
 type Raised = { paths?: DeckPaths; ground?: (x: number, z: number) => number; /** Which decks are earth ramps. */ banks?: number[]; /** Supports, each as [east, north, height of the road, direction, width of the road]. */ posts?: number[][] };
 
 /** Bridges and raised roads: a road on top, a side you can see, and a soffit. Ramps reach the ground, and edges have a low wall except where another road joins. */
@@ -215,8 +215,8 @@ export function decksOf(decks: Deck[], road: string, colors?: string[], { ground
   for (const index of which) {
     const line = lines[index];
     const width = decks[index][0], kind = paths?.[index], half = width / 2 + (kind ? 0 : 0.8);
-    // The five round platforms supply their own visible deck and railings.
-    if (kind === "circle") continue;
+    // The five round platforms supply their own visible deck and railings, and so does a bridge's model for its footways.
+    if (kind === "circle" || kind === "model") continue;
     // The Golden Gate Bridge is orange. Everything else here is concrete or steel.
     const side = colors ? (colors[index] ? new THREE.Color(colors[index]).toArray() : concrete) : line.some((p) => p.x < -4400 && p.z < -1300 && p.z > -2700) ? new THREE.Color("#b5452f").toArray() : concrete;
     const cable = width < 2;

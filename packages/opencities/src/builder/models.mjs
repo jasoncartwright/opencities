@@ -43,6 +43,19 @@ export const heightsAlong = (models, p) => onLines(models, p, (n) => n.up);
 /** Whether a model of a bridge already holds up the road at a point with its own piers, for `layOut`. Beyond the model's two ends, the map's own posts stay. */
 export const heldBy = (models, p) => onLines(models, p, (n, l) => n.at > l.from && n.at < l.to);
 
+/** What people stand on beside the road of a bridge's model: its footways, out to both parapets, as far as `road.floor` is wide. It follows the measured line between the two ends of the model, and nobody sees it, because the model draws its own paving. The map's low walls along the road stay away from it, so none stands between the road and the footway. Adds to `decks` and returns what each path is for. */
+export function floorsOver(models, p, decks, paths) {
+  for (const { road } of models) if (road?.floor && road.along) {
+    const flat = ([lat, lon]) => p.to({ lat, lon }), line = road.along.map((q) => [...flat(q), q[2] * 2]), ends = road.ends.map(flat);
+    const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+    const along = ([x, y]) => { let best; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))), off = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (!(off >= best?.off)) best = { off, s: at[i] + (at[i + 1] - at[i]) * t, q: a.map((v, j) => v + (b[j] - v) * t) }; } return best; };
+    const [from, to] = ends.map(along).sort((a, b) => a.s - b.s), kept = [from.q, ...line.filter((_, i) => at[i] > from.s + 2 && at[i] < to.s - 2), to.q];
+    paths = { ...paths, [decks.length]: "model" };
+    decks.push([road.floor, ...kept.flatMap(([x, y, up]) => [Math.round(x), Math.round(y), Math.round(up * 10) / 10])]);
+  }
+  return paths;
+}
+
 /** The map's own path over a bridge that is closed to cars follows the line that a model measured, as wide as the model says, so people can walk all of it. It still starts and ends where the map has it, on the street. */
 export function overModels(ways, models, p) {
   const flat = (q) => p.to(q).map((v) => v / 2), off = (a, b) => { const [x, y] = flat(a), [u, v] = flat(b); return Math.hypot(x - u, y - v); };
