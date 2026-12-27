@@ -15,7 +15,7 @@ const SHORES = [
   { edge: PORT_GANNY, at: [-250, -150], cell: 1.6, most: 4000, id: "port-ganny", name: "Port Ganny", building: "w177043247" },
 ];
 for (const shore of SHORES) if (!process.argv[3] || shore.id === process.argv[3]) await drawGround(folder, {
-  home: HOME, notes, ...shore,
+  home: HOME, notes, grass: [1.14, 1.02, 0.86], ...shore,
   /** How far a spot is under the columns, which hide it. */
   covered: (q) => columns.reduce((m, ring, i) => (q[0] > boxes[i][0] && q[1] > boxes[i][1] && q[0] < boxes[i][2] && q[1] < boxes[i][3] && inside(q, ring) ? Math.max(m, apart(q, ring)) : m), -1),
 }, center);
