@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { Vector2 } from "three";
+import { chainsOf, colorOf, intervalOf, layRails, netOf } from "../src/builder/trains.mjs";
+import { checkRails } from "../src/check.mjs";
+import { gatesOf } from "../src/engine/gates.ts";
+import { buildRails, lineOf } from "../src/engine/rails.ts";
+import { timeline } from "../src/engine/timetable.ts";
+import { moveCars } from "../src/engine/traffic.ts";
+
+// A small place on the equator, where a degree is as long in both directions.
+const M = 111320, center = [0, 0], reach = 1500, at = ([x, y]) => ({ lat: y / M, lon: x / M });
+const way = (id, tags, line) => ({ type: "way", id, tags, nodes: line.map((p) => p[2] ?? Number(`${id}${Math.abs(Math.round(p[0]))}${Math.abs(Math.round(p[1]))}`)), geometry: line.map(at) });
+const stop = (id, x, y = 0) => ({ type: "node", id, tags: { railway: "stop" }, ...at([x, y]) });
+const line = (tags, ways, stops) => ({ type: "relation", id: 1, tags: { type: "route", route: "train", ...tags }, members: [...stops.map((ref) => ({ type: "node", ref, role: "stop" })), ...ways.map((ref) => ({ type: "way", ref, role: "" }))] });
+const scene = (more = {}) => ({ roads: [], decks: [], water: [], ...more });
+const rail = { railway: "rail", electrified: "contact_line" };
+const lay = (ways, relations = [], spots = [], more, bridges = []) => layRails([ways, relations, spots, [], bridges], { center, reach }, scene(more));
+const highest = (rails) => Math.max(...rails.tracks.flatMap((t) => lineOf(t, 1).map((p) => p.y)));
+
+test("colors and intervals are read as people write them, and nothing is made up from the rest", () => {
+  assert.deepEqual(["#E32017", "00782a", "#abc", "red", "pinkish", undefined].map(colorOf), ["#e32017", "#00782a", "#aabbcc", "#c8102e", null, null]);
+  assert.deepEqual(["10", "00:10", "01:30:00", "4-6", "", "often"].map((interval) => intervalOf({ interval })), [600, 600, 5400, 240, null, null]);
+});
+test("tracks lie on the ground, and a place without any above it has no file", () => {
+  assert.ok(highest(lay([way(1, rail, [[-900, 0], [900, 0]])])) < 0.5);
+  assert.equal(lay([way(1, { ...rail, tunnel: "yes" }, [[-900, 0], [900, 0]])]), null);
+  assert.equal(lay([]), null);
+});
+test("a bridge clears the road it crosses, and the tracks climb to it no faster than a train can", () => {
+  const net = netOf([way(1, rail, [[-900, 0, 1], [-20, 0, 2]]), way(2, { ...rail, bridge: "yes", layer: "1" }, [[-20, 0, 2], [20, 0, 3]]), way(3, rail, [[20, 0, 3], [900, 0, 4]])], ({ lat, lon }) => [lon * M, lat * M], reach);
+  const rails = lay([way(1, rail, [[-900, 0, 1], [-20, 0, 2]]), way(2, { ...rail, bridge: "yes", layer: "1" }, [[-20, 0, 2], [20, 0, 3]]), way(3, rail, [[20, 0, 3], [900, 0, 4]])], [], [], { roads: [[10, 0, -400, 0, 400]] });
+  assert.equal(net.parts.size, 3);
+  const all = rails.tracks.flatMap((t) => lineOf(t, 1)), over = all.filter((p) => Math.abs(p.x) <= 20);
+  assert.ok(over.length && over.every((p) => p.y > 5.5 && p.y < 8), `${over.map((p) => p.y)}`);
+  for (const t of rails.tracks) { const l = lineOf(t, 1); for (let i = 1; i < l.length; i++) assert.ok(Math.abs(l[i].y - l[i - 1].y) <= Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) * 0.05 + 0.11); }
+});
+test("a track under a road bridge stays on the ground", () => assert.ok(highest(lay([way(1, rail, [[-900, 0], [900, 0]])], [], [], { decks: [[10, 0, -400, 14, 0, 400, 14]] })) < 0.5));
+test("a line follows its tracks in the map's order, whichever way each was drawn", () => {
+  const net = netOf([way(1, rail, [[-900, 0, 1], [0, 0, 2]]), way(2, rail, [[900, 0, 3], [0, 0, 2]])], ({ lat, lon }) => [lon * M, lat * M], reach);
+  const chains = (ids) => chainsOf(ids, net).map((l) => [net.nodes[l[0]].x, net.nodes[l.at(-1)].x].map(Math.round));
+  assert.deepEqual(chains([1, 2]), [[-900, 900]]); assert.deepEqual(chains([2, 1]), [[900, -900]]);
+});
+test("trains run on the line's tracks in its color, and no two are ever in one place", () => {
+  const tracks = [way(1, rail, [[-1700, 0], [1700, 0]]), way(2, rail, [[1700, 4], [-1700, 4]])], spots = [stop(11, 0), stop(12, 0, 4)];
+  const rails = lay(tracks, [line({ ref: "S1", colour: "#00aa55" }, [1], [11]), line({ ref: "S1", colour: "#00aa55" }, [2], [12]), { ...line({ ref: "S2", interval: "5" }, [1], [11]), id: 3 }], spots);
+  assert.deepEqual(checkRails(rails), []);
+  assert.deepEqual([...new Set(rails.routes.map((r) => r.name))].sort(), ["S1", "S2"]);
+  assert.ok(Object.values(rails.cars).some((c) => c.paint.includes("#00aa55")));
+  assert.ok(rails.routes.every((r) => r.stops.length === 1));
+  // Every 5 s, trains on the same track are more than a train apart.
+  const running = rails.trips.map(([r, name, start]) => { const cars = rails.trains[name].cars, long = cars.reduce((s, c) => s + rails.cars[c.replace(/^-/, "")].long + 0.6, 0); return { r, start, long, time: timeline(rails.routes[r], long, rails.trains[name].speed) }; });
+  for (let t = 0; t < rails.period; t += 5) {
+    const here = running.flatMap((q) => { const s = (((t - q.start) % rails.period) + rails.period) % rails.period; return s < q.time.total ? [{ track: rails.routes[q.r].line[1] > 20, front: q.time.at(s), long: q.long }] : []; });
+    here.forEach((a, i) => here.slice(i + 1).forEach((b) => { if (a.track === b.track) assert.ok(a.front < b.front ? b.front - b.long > a.front : a.front - a.long > b.front, `two trains meet at ${t} s`); }));
+  }
+});
+test("a railway without a line on the map gets a train each way, for passengers where there is a station", () => {
+  const track = [way(1, { railway: "rail" }, [[-1700, 0], [1700, 0]])], looks = (rails) => { assert.deepEqual(checkRails(rails), []); assert.equal(rails.trips.length, 2); return [...new Set(Object.values(rails.cars).map((c) => c.look))]; };
+  assert.ok(looks(lay(track)).includes("wagon"));
+  assert.ok(!looks(lay(track, [], [{ ...stop(5, 0), tags: { railway: "station" } }])).includes("wagon"));
+  assert.equal(lay([way(1, { railway: "rail", service: "yard" }, [[-1700, 0], [1700, 0]])]).trips.length, 0);
+});
+test("light rail in a street is left out, because cars drive there", () => {
+  const tram = { ...rail, railway: "light_rail" };
+  assert.equal(lay([way(1, tram, [[-900, 0], [900, 0]])], [], [], { roads: [[12, -2000, 0, 2000, 0]] }), null);
+  assert.ok(lay([way(1, tram, [[-900, 0], [900, 0]])], [], [], { roads: [[12, 0, -2000, 0, 2000]] }));
+});
+test("a street that crosses tracks at their height has gates, and a bridge over them has none", () => {
+  const street = (heights) => ({ points: [new Vector2(0, -100), new Vector2(0, 100)], heights }), track = { line: [{ x: -100, y: 0.4, z: 0 }, { x: 100, y: 0.4, z: 0 }], at: [0, 200] };
+  const { gates, crossings } = gatesOf([street(), street([7, 7])], [track, { ...track, line: track.line.map((p) => ({ ...p, z: -4 })) }], () => 0);
+  assert.equal(crossings.length, 1, "two tracks side by side share a crossing");
+  assert.deepEqual(gates[0].map((g) => [Math.round(g.at), g.way]), [[92, 1], [112, -1]]); assert.deepEqual(gates[1], []);
+});
+test("cars wait at a shut crossing with or without rules, and go on when it opens", () => {
+  for (const rules of [null, { stops: [[]], round: { value: 0 } }]) {
+    const car = { at: 20, speed: 10, now: 10, route: 0, total: 200, lengths: [200] }, crossing = { shut: true, trains: [] }, gates = [[{ at: 92, way: 1, crossing }, { at: 112, way: -1, crossing }]];
+    const drive = (s) => { for (let t = 0; t < s; t += 0.05) moveCars([car], 0.05, rules, [[car]], gates); };
+    drive(30); assert.ok(car.at > 85 && car.at <= 92.5, `${car.at}`); assert.ok(car.now < 0.2);
+    crossing.shut = false; drive(5); assert.ok(car.at > 100, `${car.at}`);
+  }
+});
+test("a crossing is shut while a train comes and passes, and open after", async () => {
+  const rails = await buildRails({ period: 300, cars: { end: { long: 20, paint: ["#ffffff", "#2b8fd0", "#1f4f9e", "#c9ced2"] } }, trains: { short: { cars: ["end", "-end"], speed: 20 } }, tracks: [[0, 0, 0, 0, 10000, 0, 0]], platforms: [], routes: [{ name: "a", line: [0, 0, 0, 10000, 0, 0], long: 1000, speed: 20, stops: [], hidden: [] }], trips: [[0, "short", 0]] }, () => 0, { defines: {}, uniforms: {} }, async () => {});
+  const [[gate]] = rails.cross([{ points: [new Vector2(500, -100), new Vector2(500, 100)] }]), shut = (t) => { rails.clock(t); return gate.crossing.shut; };
+  assert.deepEqual([10, 22, 26, 40, 200].map(shut), [false, true, true, false, false]);
+  assert.equal(rails.cross([{ points: [new Vector2(500, 50), new Vector2(500, 100)] }]), null);
+});

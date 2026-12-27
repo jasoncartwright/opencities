@@ -1,8 +1,9 @@
 "use client";
-import type { Time } from "opencities/engine";
+import type { Blossoms as Days, Time } from "opencities/engine";
+import { inBloom } from "opencities/season";
 import type { Key } from "@/lib/language";
 import { useText } from "./text";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 export type Sky = "rain" | "snow" | null;
 type Choice<T> = { value: T; name: Key; d: string };
@@ -23,7 +24,7 @@ const TIMES: Choice<Time>[] = [
 const Icon = ({ d }: { d: string }) => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 
 /** A small button that shows what is chosen now, and opens a short list to change it. */
-function Menu<T>({ label, choices, value, onChange, below }: { label: Key; choices: Choice<T>[]; value: T; onChange: (value: T) => void; /** The button is near the top of the screen, so the list opens downward. */ below?: boolean }) {
+function Menu<T>({ label, choices, value, onChange, below, children }: { /** More to choose below the list. It gets a way to close the menu. */ children?: (close: () => void) => ReactNode; label: Key; choices: Choice<T>[]; value: T; onChange: (value: T) => void; /** The button is near the top of the screen, so the list opens downward. */ below?: boolean }) {
   const { t } = useText(), [open, setOpen] = useState(false), box = useRef<HTMLDivElement>(null), button = useRef<HTMLButtonElement>(null), now = choices.find((c) => c.value === value)!;
   useEffect(() => {
     if (!open) return;
@@ -42,11 +43,23 @@ function Menu<T>({ label, choices, value, onChange, below }: { label: Key; choic
           {choices.map((s) => (
             <button key={s.name} onClick={() => { onChange(s.value); close(); }} aria-pressed={s.value === value} className={`flex h-10 items-center gap-2.5 ps-3 pe-4 max-lg:h-11 short:h-10! ${s.value === value ? "bg-[#f3c56b]! text-black" : ""}`}><Icon d={s.d} />{t(s.name)}</button>
           ))}
+          {children?.(close)}
         </div>
       )}
     </div>
   );
 }
 
-export const Weather = ({ sky, onChange, below }: { sky: Sky; onChange: (sky: Sky) => void; below?: boolean }) => <Menu label="weather" choices={SKIES} value={sky} onChange={onChange} below={below} />;
+/** The sky, and the cherry blossoms in a place that has them. */
+export const Weather = ({ sky, onChange, below, blossoms }: { sky: Sky; onChange: (sky: Sky) => void; below?: boolean; blossoms?: Flowering }) => (
+  <Menu label="weather" choices={SKIES} value={sky} onChange={onChange} below={below}>{blossoms && ((close) => <Blossoms {...blossoms} onChange={(on) => { blossoms.onChange(on); close(); }} />)}</Menu>
+);
 export const TimeOfDay = ({ time, onChange, below }: { time: Time; onChange: (time: Time) => void; below?: boolean }) => <Menu label="time" choices={TIMES} value={time} onChange={onChange} below={below} />;
+const FLOWER = `${[0, 72, 144, 216, 288].map((a) => { const at = (r: number, d: number) => `${(12 + r * Math.sin(((a + d) * Math.PI) / 180)).toFixed(1)} ${(12 - r * Math.cos(((a + d) * Math.PI) / 180)).toFixed(1)}`; return `M${at(2, 0)}C${at(6, -42)} ${at(9.5, -30)} ${at(9, 0)}C${at(9.5, 30)} ${at(6, 42)} ${at(2, 0)}`; }).join("")}M12 12v.01`;
+/** Brings out the cherry blossoms at any time of the year. Until someone presses it, they follow the calendar, which only the visitor's own device knows. */
+type Flowering = { days: Days; on: boolean | null; onChange: (on: boolean) => void };
+function Blossoms({ days, on, onChange }: Flowering) {
+  const { t } = useText(), [today, setToday] = useState(false), now = on ?? today;
+  useEffect(() => setToday(inBloom(days)), [days]);
+  return <button onClick={() => onChange(!now)} aria-pressed={now} className={`flex h-10 items-center gap-2.5 border-t border-white/15 ps-3 pe-4 max-lg:h-11 short:h-10! ${now ? "bg-[#ffc2d6]! text-black" : ""}`}><Icon d={FLOWER} />{t("blossoms")}</button>;
+}

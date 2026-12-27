@@ -1,7 +1,7 @@
 // How much graphics memory a place's shapes take. It builds them the way the viewer does, so it needs no browser.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { buildingGeometry } from "./engine/build.ts";
+import { buildCity, buildingGeometry } from "./engine/build.ts";
 import { compact } from "./engine/corners.ts";
 import { applyEdits } from "./engine/data.ts";
 import { decksOf, groundOf } from "./engine/hills.ts";
@@ -28,6 +28,20 @@ export function weightOf(data, center, look, stream = false) {
     for (const [n, model] of m) add(modelGeometry([model], known, [n]));
   }
   return bytes;
+}
+
+/** All shapes of one map in megabytes, with its ground, water and streets. The viewer needs it before it loads a neighbor. */
+export async function sizeOf(data, center, look, stream = false) {
+  // The viewer asks for the screen, and here there is none.
+  const screen = { matchMedia: () => ({ matches: false }), innerWidth: 390, innerHeight: 844, devicePixelRatio: 2 }, missing = Object.keys(screen).filter((k) => !(k in globalThis));
+  for (const k of missing) globalThis[k] = screen[k];
+  try {
+    const city = await buildCity(cut(data, center, look.tiles, () => 0, stream).base, look, { base: "", photos: null, first: true }, async () => {}), counted = new Set();
+    let bytes = weightOf(data, center, look, stream);
+    city.scene.traverse(({ geometry: g }) => { for (const a of g ? [g.index, ...Object.values(g.attributes)] : []) { const array = a?.array ?? a?.data?.array; if (array && !counted.has(array)) { counted.add(array); bytes += array.byteLength; } } });
+    city.dispose();
+    return Math.ceil(bytes / 1e6);
+  } finally { for (const k of missing) delete globalThis[k]; }
 }
 
 export function weightOfPlace(folder) {

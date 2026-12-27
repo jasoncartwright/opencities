@@ -6,7 +6,9 @@ import { addressIn } from "@/lib/language";
 import { LanguagePicker } from "./language";
 import { Back, useText } from "./text";
 import { PlaceCard } from "./card";
+import { nearPlaces } from "@/lib/find";
 import { claimed, Claims, taken, useClaims } from "./claims";
+import { type Here, type Target, useFinds } from "./finds";
 import { Globe } from "./globe";
 import { Pages } from "./pages";
 import { NearButton, type OnNear } from "./near";
@@ -20,11 +22,11 @@ const MIDDLE: [number, number] = [26, 0.6], HEIGHTS = heights(MIDDLE);
 const PassportIcon = () => <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f3c56b" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="4.500" y="2.500" width="15" height="19" rx="2.200" /><circle cx="12" cy="10" r="4" /><path d="M8 10h8M12 6c-2 2.400-2 5.600 0 8M12 6c2 2.400 2 5.600 0 8M9 18h6" /></svg>;
 
 /** Every place, on a globe and as pictures. On a phone the pictures are in a panel that pulls up over the globe. */
-export function Explore({ places, current, onPick, onNear, onAdd, onClose }: { places: Listed[]; current: Listed; onPick: (p: Listed) => void; onNear: OnNear; onAdd: (name: string) => void; onClose: () => void }) {
+export function Explore({ places, current, here, onPick, onFind, onNear, onAdd, onClose }: { places: Listed[]; current: Listed; /** The city behind this list. */ here: Here; onPick: (p: Listed) => void; /** Goes to a landmark, building, street or shop. */ onFind: (to: Target) => void; onNear: OnNear; onAdd: (name: string) => void; onClose: () => void }) {
   const { t, count, language } = useText();
   const [query, setQuery] = useState(""), [kind, setKind] = useState<(typeof KINDS)[number]>("all"), [hover, setHover] = useState<string | null>(null), [dive, setDive] = useState<Listed | null>(null), [lost, setLost] = useState(false), [height, setHeight] = useState<Height>("open");
-  const typed = useDeferredValue(query), box = useRef<HTMLDivElement>(null), claims = useClaims(places);
-  const shown = useMemo(() => search(places, typed).filter((p) => (kind === "all" || p.kind === kind)), [places, typed, kind]);
+  const typed = useDeferredValue(query), box = useRef<HTMLDivElement>(null), claims = useClaims(places), finds = useFinds(typed, places, current, here), spots = [...finds.sure, ...finds.maybe];
+  const shown = useMemo(() => { const fit = search(places, typed); return (fit.length ? fit : nearPlaces(places, typed)).filter((p) => (kind === "all" || p.kind === kind)); }, [places, typed, kind]);
   // A new search or filter starts at its first page.
   const looked = `${typed}|${kind}`, [turned, setTurned] = useState({ looked, page: 0 }), page = turned.looked === looked ? turned.page : 0, list = useRef<HTMLDivElement>(null);
   const turn = (to: number) => { setTurned({ looked, page: to }); list.current?.scrollTo(0, 0); };
@@ -34,7 +36,7 @@ export function Explore({ places, current, onPick, onNear, onAdd, onClose }: { p
     if (matchMedia("(pointer: fine)").matches) box.current?.querySelector("input")?.focus();
     return () => removeEventListener("keydown", key);
   }, [onClose]);
-  const missing = Boolean(typed.trim()) && !taken(claims, typed) && !shown.some((p) => [p.name, p.english ?? ""].some((n) => plain(n) === plain(typed)));
+  const missing = Boolean(typed.trim()) && !taken(claims, typed) && !shown.some((p) => [p.name, p.english ?? ""].some((n) => plain(n) === plain(typed))) && !spots.some((f) => plain(f.name) === plain(typed));
   const pick = (p: Listed) => { if (p.id === current.id) return onClose(); setHeight("closed"); /* so a phone shows the dive */ setDive(p); };
   const hidden = height === "closed" ? "max-lg:invisible" : "";
   const back = <><Back /> {t("back", { place: current.name })}</>, title = count("explore.title", places.length);
@@ -70,6 +72,9 @@ export function Explore({ places, current, onPick, onNear, onAdd, onClose }: { p
         </div>
         <div ref={list} onScroll={(e) => { if (height === "open" && e.currentTarget.scrollTop > 8) setHeight("tall"); }} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-5 ${hidden}`}>
           {page === 0 && kind === "all" && <div className="mb-4 empty:hidden"><Claims claims={typed.trim() ? claimed(claims, typed) : claims} /></div>}
+          {page === 0 && kind === "all" && spots.length > 0 && <ul className="mb-4 divide-y divide-line rounded-lg border border-line">{spots.map((f) => (
+            <li key={f.key}><button onClick={() => onFind(f.target)} className="ph-no-capture flex min-h-12 w-full items-center justify-between gap-4 px-4 py-1.5 text-start hover:bg-surface"><span className="min-w-0 truncate font-semibold">{f.name}</span><span className="label max-w-[55%] shrink-0 truncate text-muted">{f.note}</span></button></li>
+          ))}</ul>}
           {missing && <Missing name={typed.trim()} onAdd={onAdd} />}
           <p className={shown.length === places.length || !shown.length ? "sr-only" : "label mb-3 text-muted"} role="status">{count("places", shown.length)}</p>
           <div className="grid grid-cols-2 gap-3 sm:max-lg:grid-cols-3">{shown.slice(page * PAGE, (page + 1) * PAGE).map((p) => <PlaceCard key={p.id} place={p} current={p.id === current.id} lit={p.id === hover} onPick={pick} onHover={setHover} />)}</div>

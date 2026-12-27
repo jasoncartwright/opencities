@@ -229,7 +229,7 @@
 "w96233317":{"name":"KFC","height":4.7,"use":"fast_food"},
 "w96595741":{"name":"Kuratorium Oświaty","height":15.2,"use":"apartments","website":"http://bip.kuratorium.gda.pl/"},
 "w96607609":{"name":"Pasaż Królewski","height":4.5,"use":"retail"},
-"w96607615":{"name":"Zbrojownia","height":17.7,"use":"attraction"},
+"w96607615":{"name":"Great Armoury","use":"attraction"},
 "w96616553":{"height":12.2,"year":"2000","use":"office"},
 "w96616572":{"name":"Narodowy Bank Polski","use":"bank"},
 "w96616579":{"name":"BNP Paribas Polska","height":14.2,"use":"bank","website":"https://www.bnpparibas.pl"},
@@ -247,7 +247,7 @@
 "w96698272":{"name":"Gdańskie Liceum Autonomiczne","height":10.8,"use":"school"},
 "w96702317":{"name":"The Crane (Żuraw)","use":"gatehouse","wikidata":"Q253930"},
 "w96723937":{"name":"Brama św. Ducha","use":"gatehouse","wikidata":"Q9178885"},
-"w96723943":{"name":"Brama Mariacka","use":"gatehouse","wikidata":"Q1451898"},
+"w96723943":{"name":"St. Mary's Gate","use":"gatehouse","wikidata":"Q1451898"},
 "w96723949":{"name":"Brama Chlebnicka","use":"gatehouse","wikidata":"Q990750"},
 "w96723952":{"name":"Goldwasser","use":"hotel","website":"https://goldwasser.pl/restauracja/"},
 "w96723966":{"name":"Brama Krowia","wikidata":"Q1123290"},
@@ -1125,7 +1125,7 @@
 "w298822779":{"name":"Gdańsk Wrzeszcz Wr","height":7.7},
 "w299629387":{"name":"Kolbudy","use":"retail"},
 "w299633221":{"name":"Banieczka","use":"car_wash","website":"https://banieczka.pl/"},
-"w300651700":{"name":"Dom Towarzystwa Przyrodniczego","height":26.5,"wikidata":"Q9209437"},
+"w300651700":{"name":"House of the Research Society","wikidata":"Q9209437"},
 "w301609732":{"name":"Gdański Klub Kyokushin Karate","height":6},
 "w301944967":{"name":"Kabina sekcyjna \"Gdańsk Oliwa\""},
 "w301944975":{"name":"Lisia Chatka","height":4.5,"use":"fast_food","website":"https://www.lisiachatka.pl/"},
@@ -1804,5 +1804,6 @@
 "r21019046":{"name":"Dom działkowca","height":5.4,"use":"office"},
 "n463564935":{"name":"Westerplatte Monument"},
 "w374156470":{"name":"Prison courtyard"},
-"w240120228":{"name":"Neptune's Fountain"}
+"w240120228":{"name":"Neptune's Fountain"},
+"w484239679":{"name":"Mariacka Street"}
 }

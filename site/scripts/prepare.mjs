@@ -6,6 +6,7 @@ import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import sharp from "sharp";
 import { area, project } from "../../packages/opencities/src/builder/geo.mjs";
+import { LANGUAGES as OTHERS } from "../../packages/opencities/src/builder/languages.mjs";
 import { placeLandmarks } from "../../packages/opencities/src/builder/tour.mjs";
 import { piecesOf } from "../../packages/opencities/src/builder/about.mjs";
 import { zeroOf } from "../../packages/opencities/src/engine/sea.mjs";
@@ -14,6 +15,7 @@ import { PHOTO_BANDS } from "../../packages/opencities/src/engine/scenery-format
 import { shareDecks } from "./shared-decks.mjs";
 import { prepareScenery } from "./scenery.mjs";
 import { sendMaps } from "./maps.mjs";
+import { joined } from "./joined.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), ".."), root = join(site, ".."), from = join(root, "places");
 const preview = process.argv.includes("--bay"), example = join(root, "examples/bay");
@@ -54,10 +56,10 @@ if (preview) for (const file of [join(example, "index.html"), join(example, "tri
 rmSync(preview ? output : to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 // The viewer's own code divides a map into squares, so the site and the viewer always agree.
-const { outputFiles: [engine] } = await build({ stdin: { contents: 'export { cut } from "./squares.ts"; export { smallOnes } from "./heavy.ts"; export { pack, packRows } from "./pack.ts"; export { applyEdits, howKnown, flatten } from "./data.ts"; export { STYLES } from "./styles.ts"; export { planLights } from "./open-plan.ts";', resolveDir: join(site, "../packages/opencities/src/engine"), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false });
-const { cut, smallOnes, pack, packRows, applyEdits, howKnown, flatten, STYLES, planLights } = await import(`data:text/javascript;base64,${Buffer.from(engine.contents).toString("base64")}`);
+const { outputFiles: [engine] } = await build({ stdin: { contents: 'export { cut } from "./squares.ts"; export { smallOnes } from "./heavy.ts"; export { pack, packRows } from "./pack.ts"; export { applyEdits, howKnown, flatten } from "./data.ts"; export { STYLES } from "./styles.ts"; export { planLights } from "./open-plan.ts"; export { sizeOf } from "../weight.mjs"; export { shopList } from "../../../../site/src/lib/find.ts";', resolveDir: join(site, "../packages/opencities/src/engine"), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false });
+const { cut, smallOnes, pack, packRows, applyEdits, howKnown, flatten, STYLES, planLights, sizeOf, shopList } = await import(`data:text/javascript;base64,${Buffer.from(engine.contents).toString("base64")}`);
 const integrity = (data) => `sha256-${createHash("sha256").update(data).digest("base64")}`;
-const list = [], credits = {}, works = {};
+const list = [], credits = {}, works = {}, sizes = {}, stops = {}, came = joined(root);
 // GitHub usernames ignore capitals, so the same person always lands on one line.
 const credit = (user, place, kind) => { const u = (credits[user.toLowerCase()] ??= { user, places: {} }), p = (u.places[place] ??= {}); p[kind] = (p[kind] ?? 0) + 1; return p; };
 /** Every contributed building and where its map is. A building on two maps, such as a bridge tower, looks the same on both. */
@@ -140,7 +142,11 @@ for (const [id, folder] of source) {
   const scenery = preview ? await prepareScenery(target, existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : null,
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
   const squares = { made, spots, ...(!stream && { packed: true }), ...(stream && { stream, baseIntegrity: integrity(baseText), sceneIntegrity: integrity(scene), scenery }) };
-  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "christmas.json")) && { merry: true }), ...(lights && { clock: lights.zone }), landmarks: placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {}), squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }) }));
+  const landmarks = placeLandmarks(place, drawn, existsSync(join(folder, "sights.json")) ? json(join(folder, "sights.json")).sights : {});
+  // Only what the search needs: roaming still reads the whole street.json.
+  if (street) writeFileSync(join(target, "shops.json"), JSON.stringify(shopList(street.shops)));
+  if (landmarks && !isLink(id)) stops[id] = landmarks;
+  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "christmas.json")) && { merry: true }), ...(lights && { clock: lights.zone }), ...(existsSync(join(folder, "interiors")) && { interiors: read("interiors").map(({ id, name, door, reach }) => ({ id, name, door, reach })) }), landmarks, squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }), ...(existsSync(join(folder, "postboxes.json")) && { postboxes: true }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });
   piecesOf(folder).forEach((p, i) => writeFileSync(join(target, "about", `${i}.json`), JSON.stringify(p)));
@@ -149,6 +155,8 @@ for (const [id, folder] of source) {
   // A border is sent only where another map is close enough to matter.
   const border = join(folder, "border.json"), met = shaped.some((s) => s.id !== id && !isLink(s.id) && touch(s, place));
   areas.push({ ...areaInfo, names: place.names, ...(place.walk && { start: place.walk.at }), ...(met && existsSync(border) && { border: json(border).rings }) });
+  // The viewer draws as many neighbors as fit into its memory limit, so it has to know their sizes before it loads them.
+  if (shaped.some((s) => s.id !== id && touch(s, place))) sizes[id] = await sizeOf(drawn, place.center, STYLES[place.style] ?? STYLES.city, stream);
   if (isLink(id)) continue;
   for (const who of place.maintainers ?? []) credit(who, place.id, "added");
   for (const kind of ["buildings", "bridges", "businesses"]) for (const x of read(kind)) {
@@ -156,9 +164,10 @@ for (const [id, folder] of source) {
     // The building they shaped in the most detail is named on their certificate.
     if (kind === "buildings" && sections > (p.best?.sections ?? 0)) p.best = { id: x.id, name: x.name, sections };
   }
+  for (const x of read("interiors")) credit(x.by, place.id, "buildings");
   // A landmark's 3D model counts as a building someone shaped. The most detailed one is named on their certificate.
   for (const m of read("models")) { const p = credit(m.by, place.id, "buildings"), sections = m.faces.reduce((n, f) => n + f.length, 0); if (sections > (p.best?.sections ?? 0)) p.best = { id: m.building, name: m.name, sections }; }
-  list.push({ id: place.id, name: place.name, region: place.region, country: place.country, names: place.names, kind: place.kind, picture: existsSync(join(folder, "preview-small.webp")), center: place.center, added: place.added, buildings: place.counts?.drawn ?? null, edits: own + edits.businesses.length });
+  list.push({ id: place.id, name: place.name, region: place.region, country: place.country, names: place.names, kind: place.kind, picture: existsSync(join(folder, "preview-small.webp")), center: place.center, added: place.added, joined: came[place.id], blossoms: place.blossoms, buildings: place.counts?.drawn ?? null, edits: own + edits.businesses.length });
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
 if (!preview) {
@@ -170,9 +179,12 @@ if (!preview) {
   for (const own of areas) {
     const beside = areas.filter((a) => a !== own && touch(a, own));
     if (!beside.length) continue;
-    const file = join(to, own.id, "place.json"), small = ({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred });
-    writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(small), border: own.border, link: own.link }));
+    const file = join(to, own.id, "place.json"), small = ({ id, name, center, reach, border, link, preferred }) => ({ id, name, center, reach, border, link, preferred, shapes: sizes[id] });
+    writeFileSync(file, JSON.stringify({ ...json(file), beside: beside.map(small), shapes: sizes[own.id], border: own.border, link: own.link }));
   }
+  // Every landmark, so a search finds it from any other place. One small file for each language, with the English name where there is another.
+  mkdirSync(join(to, "landmarks"), { recursive: true });
+  for (const l of ["en", ...OTHERS]) writeFileSync(join(to, "landmarks", `${l}.json`), JSON.stringify(Object.fromEntries(list.filter((p) => stops[p.id]).map((p) => [p.id, stops[p.id].map(({ id, name, names }) => (names?.[l] && names[l] !== name ? [id, name, names[l]] : [id, name]))]))));
   writeFileSync(join(to, "credits.json"), JSON.stringify(Object.values(credits)));
   writeFileSync(join(to, "works.json"), JSON.stringify(works));
   await sendMaps(to, source.map(([id]) => id).filter((id) => existsSync(join(to, id, "place.json"))));
@@ -190,6 +202,10 @@ if (preview) {
     format: "esm", target: "es2022", outdir: output, banner, logLevel: "warning" });
   for (const file of ["index.html", "drive.html"]) cpSync(join(example, file), join(output, file));
   cpSync(join(site, "public/drive/car.bin"), join(output, "car.bin"));
+  for (const name of ["leaves", "leaves-n", "bark"]) for (const size of ["", "-small"]) {
+    const file = `drive/${name}${size}.webp`;
+    cpSync(join(site, "public", file), join(output, file));
+  }
   const { writeProfile } = await import("../../examples/bay/profile.mjs");
   await writeProfile(output);
   writeFileSync(join(output, "region.json"), JSON.stringify({ areas, route }));

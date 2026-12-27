@@ -4,6 +4,7 @@ export const project = ([lat0, lon0]) => {
   const kx = METERS * Math.cos((lat0 * Math.PI) / 180);
   return {
     to: ({ lat, lon }) => [Math.round((lon - lon0) * kx * 2), Math.round((lat - lat0) * METERS * 2)],
+    exact: ({ lat, lon }) => [(lon - lon0) * kx * 2, (lat - lat0) * METERS * 2],
     from: ([x, y]) => ({ lat: lat0 + y / 2 / METERS, lon: lon0 + x / 2 / kx }),
   };
 };

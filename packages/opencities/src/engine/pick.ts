@@ -44,6 +44,10 @@ export function solidsOf(data: SceneData, ground: Ground, all = false): Solid[] 
   for (const m of data.models ?? []) {
     // People walk along the road of a bridge, through its towers.
     if (all ? m.open : !m.id) continue;
+    if (m.houses) {
+      for (const [id, high, ...flat] of m.houses) { const ring = pairs(flat.map((v) => v / 5)); add(id, ring, Math.min(m.foot / 10, footing(ground, ring).foot), high / 10, true); }
+      continue;
+    }
     const sum = [0, 0, 0], points: THREE.Vector2[] = [], ups: number[] = [];
     let high = 0, low = m.foot / 10;
     for (let i = 0; i < m.corners.length; i += 3) { for (const j of [0, 1, 2]) sum[j] += m.corners[i + j]; points.push(new THREE.Vector2(sum[0] / 10, sum[2] / 10)); ups.push(sum[1] / 10); high = Math.max(high, sum[1] / 10); low = Math.min(low, sum[1] / 10); }

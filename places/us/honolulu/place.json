@@ -172,6 +172,12 @@
       "license": "Public domain",
       "url": "https://www.usgs.gov/3d-elevation-program",
       "used": "Building heights and ground heights from the 2020 laser scan"
+    },
+    {
+      "name": "McCoy et al., Honolulu tree inventory (2022)",
+      "license": "CC0-1.0",
+      "url": "https://zenodo.org/records/6726506",
+      "used": "Species of surveyed trees matched to treetops"
     }
   ],
   "measured": "2026-12-25",

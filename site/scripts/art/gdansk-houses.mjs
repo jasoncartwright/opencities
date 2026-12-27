@@ -3,6 +3,7 @@
 // One outline often holds two or three houses, so it is cut where the scan shows a gutter between two roofs. Colors, windows, doors and the kind of gable are read by eye from open photos on Wikimedia Commons, house by house, in HOUSES.
 // Run with: node site/scripts/art/gdansk-houses.mjs, after every `npm run new` for Gdańsk. Add map ids to draw only some.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { fromGrid } from "../../../packages/opencities/src/builder/poland.mjs";
 
 const { PI, min, max, round, hypot, atan2, abs, sqrt } = Math, PLACE = "places/pl/gdansk", BY = "pablo-mano", DAY = "2026-12-26";
@@ -276,6 +277,8 @@ function fronts(list, specs) {
   let at = 0; const k = total / specs.reduce((n, s) => n + s.w, 0), on = (v) => [0, 1].map((i) => first.a[i] + ((last.b[i] - first.a[i]) * v) / total);
   return specs.map((s) => { const from = at, to = (at += s.w * k), m = list.find((q) => hypot(q.b[0] - first.a[0], q.b[1] - first.a[1]) > (from + to) / 2) ?? last, seen = top.filter(([u]) => u > from + 0.2 && u < to - 0.2).map(([, y]) => y); return [{ ...m, a: on(from), b: on(to), w: to - from, top: max(...seen) }, s]; });
 }
+export { body, cm, face, front, GABLES, shade };
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
 let made = 0, count = 0; mkdirSync(`${PLACE}/buildings`, { recursive: true });
 for (const [id, list] of units) {
   // From left to right as seen from the street
@@ -290,3 +293,4 @@ for (const [id, list] of units) {
   made++; count += sections.length; if (sections.length > 1900) console.log(`${name}: ${sections.length} sections, near the limit`); console.log(id, name, sections.length, tallest);
 }
 console.log(`${made} buildings, ${count} sections`); for (const id of units.keys()) if (!HOUSES[id]) console.log(`no front for ${id}`);
+}

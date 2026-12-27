@@ -178,6 +178,27 @@ export const buildingFragment = /* glsl */ `
       // Weathering, which fades before it could shimmer.
       float close = 1.0 - smoothstep(500.0, 1800.0, vDist);
       paint *= 1.0 + close * (facade > 2.5 && facade < 3.5 ? 0.0 : 0.045) * sin(vPos.x * 0.31 + 2.0 * sin(vPos.z * 0.17 + seed)) * sin(vPos.z * 0.27 + seed);
+      #ifndef MODEL
+      // A pitched roof is laid in rows of tiles up its slope, or in long sheets when it is pale metal, with a ridge along the top and a gutter at its foot. Each fades before it could shimmer.
+      float below = vWall.x, above = -1.0 - vWall.y;
+      if (below + above > 0.7 && n.y > 0.5 && n.y < 0.975 && tall < 30.0) {
+        float lean = sqrt(1.0 - n.y * n.y), across = dot(vPos.xz, normalize(vec2(-n.z, n.x)));
+        vec2 at = vec2(across, above / lean), px = fwidth(at);
+        float size = max(px.x, px.y);
+        if (min(paint.r, min(paint.g, paint.b)) > 0.5) paint *= 1.03 - 0.2 * band(at.x / 0.9, 0.0, 0.12, px.x / 0.9);
+        else {
+          float row = at.y / 0.36, line = at.x / 0.3 + 0.5 * mod(floor(row), 2.0), one = hash(vec3(floor(line), floor(row), seed)), some = hash(vec3(floor(at.x / 1.5), floor(at.y / 1.08), seed));
+          paint *= 1.07 - 0.26 * band(row, 0.0, 0.27, px.y / 0.36);
+          paint *= 1.0 - 0.16 * band(line, 0.0, 0.16, px.x / 0.3) * (1.0 - smoothstep(0.08, 0.2, size));
+          paint *= 1.0 + 0.17 * (one - 0.5) * (1.0 - smoothstep(0.1, 0.3, size)) + 0.09 * (some - 0.5) * (1.0 - smoothstep(0.4, 1.1, size));
+        }
+        float edge = max(px.y, 0.03), shown = 1.0 - smoothstep(0.5, 1.6, size);
+        paint *= 1.0 + 0.22 * shown * (1.0 - smoothstep(0.24, 0.24 + edge, below / lean)) - 0.16 * shown * smoothstep(0.24, 0.24 + edge, below / lean) * (1.0 - smoothstep(0.34, 0.34 + edge * 1.5, below / lean));
+        paint = mix(paint, vec3(0.42, 0.43, 0.44), 0.75 * shown * (1.0 - smoothstep(0.13, 0.13 + edge, at.y)));
+      }
+      #endif
+      // The underside of the eaves.
+      if (dot(n, eye) < 0.0) paint *= 0.55;
       paint = mix(paint, vec3(1.14, 1.13, 1.12), uSnow * 0.92);
     } else if (inner) paint *= 0.9;
     else if (facade > 3.5) {
@@ -663,13 +684,47 @@ export const shadowVertex = /* glsl */ `
  */
 const tree = /* glsl */ `
   attribute vec4 aTree;
+  attribute float aLeaf;
   attribute vec3 aGround; // the ground's height there, and its slope east and south
   uniform float uGrown;
   float shapeOf() { return floor(aTree.z / 100.0); }
+  // The same seed picks a ponderosa, cedar, fir or young fir in every draw.
+  float coniferForm() {
+    #ifdef CONIFERS
+    if (shapeOf() != 0.0) return -1.0;
+    #else
+    if (shapeOf() != 2.0) return -1.0;
+    #endif
+    return floor(fract(aTree.w * 19.0) * 4.0);
+  }
+  // Move a whole whorl by its attachment, not each needle by its height.
+  vec3 whorl(vec3 p, float root, float form) {
+    float t = clamp((root - 0.12) / 0.88, 0.0, 1.0);
+    float lift = (fract(aTree.w * 31.3) - 0.5) * 0.08;
+    if (form == 0.0) {
+      lift += 0.30 + 0.31 * t;
+      p.xz *= 0.79 + t * (1.85 + 0.6 * t);
+    } else if (form == 1.0) {
+      lift += 0.025;
+      p.xz *= 0.77 + 0.12 * t;
+    } else if (form == 2.0) {
+      lift += 0.12;
+    } else {
+      lift = -0.087 + 0.32 * lift;
+      p.xz *= 1.11 - 0.16 * t;
+    }
+    p.y = clamp(p.y + lift * (1.0 - root), 0.01, 1.0);
+    return p;
+  }
   vec3 shaped(vec3 p) {
     float shape = shapeOf(), up = clamp((p.y - 0.25) / 0.74, 0.02, 1.0);
+    // A named cone in a mixed street shares the distant round mesh. The usual
+    // conifer already has its own much smaller mesh and needs no conversion.
+    if (shape == 2.0) {
+      if (aLeaf < 0.5) return vec3(p.x * 0.72, p.y * 1.25, p.z * 0.72);
+      return vec3(p.x, 0.1 + 0.9 * up, p.z) * vec2(min(0.95, 0.27 * sqrt((1.0 - up) / up)), 1.0).xyx;
+    }
     if (shape < 1.5 || p.y < 0.24) return p;
-    if (shape < 2.5) return vec3(p.x, 0.1 + 0.9 * up, p.z) * vec2(min(0.95, 0.27 * sqrt((1.0 - min(up, 0.98)) / up)), 1.0).xyx;
     if (shape < 3.5) return vec3(p.x * 0.72, 0.86 + (p.y - 0.62) * 0.3, p.z * 0.72);
     if (shape < 4.5) return vec3(p.x * 0.3, 0.06 + 0.94 * up, p.z * 0.3);
     if (shape < 5.5) return vec3(p.x * 0.64, 0.26 + 0.74 * up, p.z * 0.64);
@@ -677,56 +732,128 @@ const tree = /* glsl */ `
     if (shape < 7.5) return vec3(p.x * 0.78, 0.17 + 0.83 * up, p.z * 0.78);
     if (shape < 8.5) return vec3(p.x * 1.3, 0.6 + 0.4 * up, p.z * 1.3);
     if (shape < 9.5) return vec3(p.x * 0.85, 0.54 + 0.46 * up, p.z * 0.85);
-    return vec3(p.x, 0.26 + 0.73 * up, p.z);
+    if (shape < 10.5) return vec3(p.x, 0.26 + 0.73 * up, p.z);
+    if (shape > 14.5) return vec3(p.x * 1.35, 0.44 + 0.46 * up, p.z * 1.35);
+    if (aLeaf < 0.5) return vec3(p.x, shape < 11.5 ? 0.74 : shape < 12.5 ? 0.91 : 0.6, p.z);
+    if (shape < 11.5) return vec3(p.x * 2.65, 0.58 + 0.42 * up * up, p.z * 2.65);
+    if (shape < 12.5) return vec3(p.x * 1.12, 0.76 + 0.24 * up * up, p.z * 1.12);
+    if (shape < 13.5) return vec3(p.x * 2.0, 0.26 + 0.74 * up, p.z * 2.0);
+    return vec3(p.x * 2.38, 0.23 + 0.77 * up * up, p.z * 2.38);
   }
   vec3 stand(vec3 p, out mat2 turn) {
     float a = aTree.w * 43.0, wide = 0.85 + 0.4 * fract(aTree.w * 17.3);
     turn = mat2(cos(a), sin(a), -sin(a), cos(a));
+    if (coniferForm() >= 0.0) p.x += (fract(aTree.w * 7.1) - 0.5) * 0.09 * p.y;
     p.xz = turn * p.xz * wide;
+    if (shapeOf() == 13.0 && p.y < 0.01) p.y += dot(aGround.yz, p.xz);
     return p * (aTree.z - 100.0 * shapeOf()) * uGrown + vec3(aTree.x, aGround.x, aTree.y);
   }
 `;
 
-export const treeVertex = /* glsl */ `
+export const treeTop = /* glsl */ `
   ${tree}
-  attribute float aLeaf;
-  uniform float uSimple;
+  uniform vec4 uWalker;
+  flat varying float vTwigs;
+  flat varying float vForm;
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vSeed; varying float vShape;
-  void main() {
+  void plant(vec3 p, vec3 offset, vec3 direction, float leaf) {
     mat2 turn;
-    vec3 p = uSimple > 0.5 ? shaped(position) : position;
     vPos = stand(p, turn);
-    vNormal2 = normal; vNormal2.xz = turn * normal.xz;
-    vLeaf = aLeaf; vUp = p.y; vShape = shapeOf(); vSeed = fract(aTree.w * 91.7);
+    vPos += vec3(turn * offset.xz, offset.y).xzy * uGrown;
+    vTwigs = uWalker.w > 0.0 ? smoothstep(0.0, min(14.0, uWalker.w * 0.22), uWalker.w - distance(uWalker.xyz, vec3(aTree.x, aGround.x, aTree.y))) : 0.0;
+    vNormal2 = direction; vNormal2.xz = turn * direction.xz;
+    vLeaf = leaf; vUp = p.y; vShape = shapeOf(); vSeed = fract(aTree.w * 91.7); vForm = coniferForm();
     vec4 mv = modelViewMatrix * vec4(vPos, 1.0);
     vDist = -mv.z;
     gl_Position = projectionMatrix * mv;
   }
 `;
 
-export const treeFragment = /* glsl */ `
+export const treeVertex = /* glsl */ `
+  ${treeTop}
+  uniform float uSimple;
+  varying float vSpray;
+  void main() {
+    vec3 p = uSimple > 0.5 ? shaped(position) : position;
+    float form = coniferForm();
+    vSpray = 0.0;
+    if (form >= 0.0 && aLeaf > 0.5) {
+      vSpray = smoothstep(0.16, 0.27, length(p.xz) / max(0.14, 1.0 - p.y));
+      p = whorl(p, p.y, form);
+    }
+    plant(p, vec3(0.0), normal, aLeaf);
+  }
+`;
+
+export const treeLight = /* glsl */ `
   ${fog}
   ${sunlight}
-  uniform float uStorm;
+  flat varying float vTwigs;
+  flat varying float vForm;
+  float treeGrain() { return fract(52.982 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); }
+  bool twigsHere() { return vTwigs > 0.0 && treeGrain() < vTwigs; }
+  uniform float uStorm; uniform float uBloom;
+  #ifdef TWIGS
+  float flowering = 0.0; // how much of this spray is in flower, which leaves.ts sets first
+  #endif
   #ifdef FESTIVE
   uniform float uFestive; uniform float uTime; uniform vec3 uMiddle;
   #endif
   varying vec3 vPos; varying vec3 vNormal2; varying float vDist; varying float vLeaf; varying float vUp; varying float vSeed; varying float vShape;
+  #ifndef TWIGS
+  varying float vSpray;
+  #endif
   bool is(float shape) { return abs(vShape - shape) < 0.5; }
   float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
   float noise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
     return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
   }
-  void main() {
-    vec3 n = normalize(vNormal2), eye = normalize(cameraPosition - vPos);
-    float close = 1.0 - smoothstep(350.0, 1100.0, vDist), clump = noise(vPos * 1.5);
+  vec3 treeColor(vec3 tint, float through, vec3 n) {
+    vec3 eye = normalize(cameraPosition - vPos);
+    bool needles = vForm >= 0.0;
+    vec3 scale = needles ? vec3(1.7, 3.8, 1.7) : vec3(1.5);
+    if (vForm == 0.0 && vLeaf < 0.5) scale = vec3(5.2, 2.1, 5.2);
+    float close = 1.0 - smoothstep(350.0, 1100.0, vDist), clump = noise(vPos * scale);
+    // A cherry in flower. The flowers sit in small sprays with gaps between them, so the sky and the branches show through.
+    #ifdef TWIGS
+    float bloom = flowering;
+    #else
+    float bloom = vShape > 14.5 ? uBloom : 0.0;
+    #endif
+    float spray = bloom > 0.0 ? noise(vPos * 2.1 + 3.0) * 0.55 + noise(vPos * 5.3) * 0.45 : 0.0;
     // Leaves end raggedly, so the outline never looks like a ball.
-    if (vLeaf > 0.5 && !is(3.0) && close > 0.0 && noise(vPos * 2.6 + 7.0) > 0.42 + 1.5 * abs(dot(n, eye)) + (1.0 - close)) discard;
+    #ifndef TWIGS
+    if (vLeaf > 0.5 && !is(3.0) && close > 0.0) {
+      float edge = abs(dot(n, eye)), cut = 0.42 + 1.5 * edge;
+      if (needles) {
+        // The normal points up at the spire. Measure the edge across the
+        // trunk instead, so the sky breaks through the sides, not the centre.
+        float side = abs(dot(n.xz, eye.xz)) / max(0.01, length(n.xz));
+        cut = 0.06 + 0.88 * side + 0.93 * (clump - 0.5) - 0.17 * vSpray + 0.42 * abs(eye.y);
+        cut -= 0.16 * smoothstep(0.71, 0.98, vUp);
+        if (vForm == 0.0) cut -= 0.08;
+      }
+      cut += 1.0 - close;
+      // Noise never passes 1, so most of a crown needs no look at it.
+      if (cut < 1.0 && noise(vPos * (needles ? vec3(4.6, 8.4, 4.6) : vec3(2.6)) + 7.0) > cut) discard;
+    }
+    // For someone standing beside it, each spray breaks up into single flowers.
+    float foot = bloom > 0.0 ? bloom * (1.0 - smoothstep(18.0, 70.0, vDist)) : 0.0;
+    if (vLeaf > 0.5 && (spray < 0.43 * close * bloom || (foot > 0.0 && noise(vPos * 17.0) + spray * 0.5 < 0.72 * foot))) discard;
+    #endif
     vec3 green = mix(vec3(0.22, 0.28, 0.15), vec3(0.34, 0.37, 0.21), vSeed);
     vec3 bark = vec3(0.34, 0.29, 0.24);
-    if (is(2.0)) green *= vec3(0.72, 0.84, 0.92);
-    else if (is(3.0)) { green *= vec3(1.02, 1.08, 0.88); bark = vec3(0.45, 0.40, 0.33); }
+    if (needles) {
+      if (is(2.0)) green *= vec3(0.72, 0.84, 0.92);
+      green *= mix(vec3(0.89, 0.94, 1.02), vec3(1.12, 1.06, 0.97), vSeed);
+      if (vForm == 0.0) {
+        bark = vec3(0.52, 0.31, 0.18) * (0.66 + 0.44 * smoothstep(0.01, 0.08, abs(clump - 0.5)));
+      } else if (vForm == 1.0) bark = vec3(0.45, 0.265, 0.17);
+      #ifndef TWIGS
+      green *= (vForm == 0.0 ? 0.89 : vForm == 2.0 ? 0.82 : 0.77) + 0.32 * vSpray;
+      #endif
+    } else if (is(3.0)) { green *= vec3(1.02, 1.08, 0.88); bark = vec3(0.45, 0.40, 0.33); }
     else if (is(4.0)) green *= vec3(0.70, 0.82, 0.80);
     else if (is(5.0)) { green *= vec3(1.22, 1.20, 1.02); bark = mix(vec3(0.80, 0.79, 0.75), vec3(0.20, 0.19, 0.18), close * step(0.70, noise(vPos * vec3(2.0, 9.0, 2.0)))); }
     else if (is(6.0)) { green *= vec3(1.20, 1.16, 0.96); bark = mix(vec3(0.66, 0.64, 0.52), vec3(0.42, 0.40, 0.31), close * smoothstep(0.45, 0.6, noise(vPos * vec3(5.0, 3.0, 5.0)))); }
@@ -734,9 +861,34 @@ export const treeFragment = /* glsl */ `
     else if (is(8.0)) green *= vec3(1.20, 1.28, 0.88);
     else if (is(9.0)) { green = mix(green, vec3(0.37, 0.42, 0.34), 0.75); bark = vec3(0.70, 0.64, 0.56); }
     else if (is(10.0)) green = mix(vec3(0.27, 0.12, 0.14), vec3(0.36, 0.16, 0.18), vSeed);
-    vec3 c = vLeaf > 0.5 ? green * (1.0 + close * (clump - 0.5) * 0.75) : bark;
+    else if (is(11.0)) green *= vec3(1.09, 1.23, 0.89);
+    else if (is(12.0)) { green *= vec3(0.56, 0.72, 0.69); bark = vec3(0.42, 0.29, 0.22); }
+    else if (is(13.0)) { green *= vec3(0.78, 0.99, 0.78); bark = vec3(0.49, 0.44, 0.38); }
+    else if (is(14.0)) green *= vec3(0.76, 0.85, 0.73);
+    else if (vShape > 14.5) {
+      bark = vec3(0.20, 0.16, 0.15);
+      #ifdef TWIGS
+      bark *= 1.6; // the picture of the bark has its own dark cracks
+      #endif
+    }
+    vec3 c = (vLeaf > 0.5 ? green * (1.0 + close * (clump - 0.5) * 0.75) : bark) * tint;
+    if (bloom > 0.0 && vLeaf > 0.5) {
+      // Kanzan is pink, and the others are nearly white. Buds and shade between the flowers are deeper than the petals.
+      bool pink = is(16.0);
+      vec3 petal = pink ? mix(vec3(0.95, 0.36, 0.55), vec3(0.98, 0.47, 0.64), vSeed) : mix(vec3(0.95, 0.84, 0.88), vec3(1.02, 0.95, 0.96), vSeed);
+      petal *= 1.0 + close * (clump - 0.5) * 0.3;
+      petal = mix(petal * (pink ? vec3(0.66, 0.50, 0.54) : vec3(0.78, 0.69, 0.73)), petal, smoothstep(0.40, 0.66, spray));
+      #ifdef TWIGS
+      petal *= tint;
+      #else
+      float near = 1.0 - smoothstep(60.0, 260.0, vDist);
+      petal *= 1.0 + near * (noise(vPos * 13.0) - 0.5) * 0.5;
+      petal = mix(petal, vec3(0.50, 0.24, 0.27), near * step(pink ? 0.80 : 0.86, noise(vPos * 9.0 + 5.0)) * 0.6);
+      #endif
+      c = mix(c, petal, bloom);
+    }
     c = mix(c, vec3(0.93, 0.95, 0.98), uSnow * smoothstep(-0.1, 0.6, n.y + (clump - 0.5) * 0.6) * 0.85);
-    float sun = max(dot(n, uSun) * 0.75 + 0.25, 0.0) * (1.0 - uStorm * 0.75) * reached(vPos, n);
+    float sun = (max(dot(n, uSun) * 0.75 + 0.25, 0.0) + through) * (1.0 - uStorm * 0.75) * reached(vPos, n);
     c *= uShade * mix(vec3(0.50, 0.54, 0.62), vec3(0.64, 0.68, 0.75), 0.5 + 0.5 * n.y) + uBeam * sun * 0.72;
     c *= mix(0.62, 1.05, smoothstep(0.25, 0.85, vUp));
     #ifdef FESTIVE
@@ -758,7 +910,15 @@ export const treeFragment = /* glsl */ `
       }
     }
     #endif
-    gl_FragColor = vec4(haze(c, vDist), 1.0);
+    return haze(c, vDist);
+  }
+`;
+
+export const treeFragment = /* glsl */ `
+  ${treeLight}
+  void main() {
+    if (twigsHere()) discard;
+    gl_FragColor = vec4(treeColor(vec3(1.0), 0.0, normalize(vNormal2)), 1.0);
   }
 `;
 
@@ -768,7 +928,10 @@ export const treeShadowVertex = /* glsl */ `
   varying float vDist;
   void main() {
     mat2 turn;
-    vec3 p = stand(shaped(position), turn);
+    vec3 p = shaped(position);
+    float form = coniferForm();
+    if (form >= 0.0 && aLeaf > 0.5) p = whorl(p, p.y, form);
+    p = stand(p, turn);
     // Slide along the sunlight until it meets the slope.
     vec2 ray = uSun.xz / uSun.y, off = p.xz - aTree.xy;
     p.xz -= ray * (p.y - aGround.x - dot(aGround.yz, off)) / max(0.3, 1.0 - dot(aGround.yz, ray));

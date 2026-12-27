@@ -25,7 +25,7 @@ export function standing(scene) {
   const put = (id, flat) => { if (id && !at.has(id)) at.set(id, [mean(flat.filter((_, i) => i % 2 === 0)) / 2, mean(flat.filter((_, i) => i % 2)) / 2]); };
   for (const [id, , ...r] of scene.buildings) put(id, r);
   for (const p of scene.parts ?? []) put(p[9], p.slice(10));
-  for (const m of scene.models ?? []) { let x = 0, z = 0; const flat = []; for (let i = 0; i < m.corners.length; i += 3) { x += m.corners[i]; z += m.corners[i + 2]; flat.push(x / 5, z / 5); } put(m.id, flat); }
+  for (const m of scene.models ?? []) { for (const [id, , ...r] of m.houses ?? []) put(id, r.map((v) => v / 5)); let x = 0, z = 0; const flat = []; for (let i = 0; i < m.corners.length; i += 3) { x += m.corners[i]; z += m.corners[i + 2]; flat.push(x / 5, z / 5); } put(m.id, flat); }
   return at;
 }
 /** What Wikidata says about each building the map links to it. A company's entry isn't about its building, and has no location, so it is left out. */

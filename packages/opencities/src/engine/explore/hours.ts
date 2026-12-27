@@ -1,3 +1,5 @@
+import type { Shop, ShopCard } from "./shops.ts";
+
 /** Reads the common ways OpenStreetMap writes opening hours. Anything else gives null, so nothing is claimed that isn't certain. By zhou-boxuan. */
 export type Span = [open: number, close: number];
 /** Minutes after midnight for each day, Monday first. Closing after midnight goes past 1440. */
@@ -59,4 +61,9 @@ export function openNow(week: Week, [day, minute]: [number, number]): State {
     until = Math.max(until, b);
   }
   return { open: until > minute };
+}
+/** What someone reads about a shop, with whether it is open there now. */
+export function cardOf(shop: Shop, zone: string, week = readHours(shop.hours)): ShopCard {
+  const now = nowIn(zone);
+  return { ...shop, week, now: week && openNow(week, now), day: now[0] };
 }

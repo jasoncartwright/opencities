@@ -12,6 +12,16 @@ const list = (names: string[]) => (names.length < 3 ? names.join(" and ") : `${n
 /** A pull request's title without a prefix for programmers, such as `fix(roam):`. */
 export const plain = (title: string) => title.trim().replace(/^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(?:\([^)]*\))?!?:\s*(\S)/i, (_, first: string) => first.toUpperCase());
 
+type Maker = { user: string; pulls: unknown[]; places: { place: { id: string }; did: { added?: number } }[] };
+/** Leaves out places that other people made. When someone brings their branch up to date, GitHub can list the places that came in with it as theirs. A place stays if its credit names them, or a name that no pull request came from, which may be theirs spelled differently. */
+export function ownOf(user: string, files: Changed[], people: Maker[]): Changed[] {
+  const foreign = files.flatMap((f) => (f.status === "added" && f.filename.match(/^places\/[^/]+\/[^/]+\/(?=place\.json$)/)?.[0]) || []).filter((folder) => {
+    const makers = people.filter((c) => c.places.some((p) => p.did.added && folder === `places/${p.place.id}/`));
+    return makers.length && makers.every((c) => c.pulls.length && c.user.toLowerCase() !== user.toLowerCase());
+  });
+  return files.filter((f) => !foreign.some((folder) => f.filename.startsWith(folder)));
+}
+
 /** Says what one merged pull request did, from the files it changed. */
 export function tell(user: string, title: string, files: Changed[], works: Works, places: Place[]): Told {
   const kept = files.filter((f) => f.status !== "removed"), done = (did: string, made: string, place: string | null): Told => ({ title: `${user} ${did}`, made, told: `${user} ${did} on OpenCities, the open-source 3D map.`, place });

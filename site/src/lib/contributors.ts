@@ -5,7 +5,7 @@ import { withoutCountry } from "./countries.ts";
 import { github } from "./github.ts";
 import { pathOf } from "./language.ts";
 import { allPlaces } from "./places";
-import { type Changed, plain, tell, type Works } from "./pull";
+import { type Changed, ownOf, plain, tell, type Works } from "./pull";
 
 type Kind = "added" | "buildings" | "bridges" | "businesses";
 type Credit = { user: string; places: Record<string, Partial<Record<Kind, number>> & { /** The building they shaped in the most detail. */ best?: { name: string } }> };
@@ -95,11 +95,11 @@ export async function generalOf(c: Contributor) {
 
 /** The certificate at an address such as `gdilla`, `gdilla/3` (a pull request) or `gdilla/vancouver`. */
 export async function findCertificate(path: string): Promise<Certificate | undefined> {
-  const [user, ...place] = path.toLowerCase().split("/"), person = (await contributors()).find((c) => c.user.toLowerCase() === user), all = person?.certificates;
+  const [user, ...place] = path.toLowerCase().split("/"), people = await contributors(), person = people.find((c) => c.user.toLowerCase() === user), all = person?.certificates;
   if (person && place.length === 1 && /^\d+$/.test(place[0])) {
     const pull = person.pulls.find((p) => String(p.number) === place[0]);
     if (!pull) return undefined;
-    const [files, works, places] = await Promise.all([changed(pull.number), published("works.json") as Promise<Works>, allPlaces()]), { place: id, ...words } = tell(person.user, pull.title, files, works, places), main = places.find((p) => p.id === id) ?? null;
+    const [files, works, places] = await Promise.all([changed(pull.number), published("works.json") as Promise<Works>, allPlaces()]), { place: id, ...words } = tell(person.user, pull.title, ownOf(person.user, files, people), works, places), main = places.find((p) => p.id === id) ?? null;
     return { user: person.user, path: `${person.user}/${pull.number}`, name: main?.name ?? "OpenCities", ...words, link: main ? pathOf(main.id) : "/", place: main, picture: main?.picture ? main.id : null };
   }
   return place.length ? all?.find((w) => w.link === `/${place.join("/")}`) : all?.[0];

@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { Solid } from "../pick.ts";
 import type { World } from "./collide.ts";
-import { nowIn, openNow, readHours, type State, type Week } from "./hours.ts";
+import { cardOf, nowIn, openNow, readHours, type State, type Week } from "./hours.ts";
+import type { Plate } from "./plates.ts";
 import type { Paths } from "./streets.ts";
 import type { Roads } from "./roads.ts";
 import { COLORS, LONG, OUT, sortOf } from "../open.ts";
@@ -26,7 +27,7 @@ const wallCell = (x: number, z: number) => `${Math.floor(x / 12)},${Math.floor(z
 
 const inside = (ring: THREE.Vector2[], x: number, z: number) => { let is = false; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) { const a = ring[i], b = ring[j]; if (a.y > -z !== b.y > -z && x < ((b.x - a.x) * (-z - a.y)) / (b.y - a.y) + a.x) is = !is; } return is; };
 /** How far a level ray goes before it meets a wall. */
-const reach = (solids: Solid[], x: number, y: number, z: number, dx: number, dz: number) => {
+export const reach = (solids: Solid[], x: number, y: number, z: number, dx: number, dz: number) => {
   let near = Infinity;
   for (const s of solids) if (s.low <= y && s.high >= y) s.ring.forEach((a, i) => {
     const b = s.ring[(i + 1) % s.ring.length], ex = b.x - a.x, ez = a.y - b.y, det = dx * ez - dz * ex;
@@ -37,10 +38,10 @@ const reach = (solids: Solid[], x: number, y: number, z: number, dx: number, dz:
   return near;
 };
 
-/** Finds a shop's building, and a free stretch of its wall that faces the street. Signs already up are in `taken`. The way it chooses is by zhou-boxuan. */
-export function hang(world: World, roads: Roads, shop: Shop, [px, pz]: readonly [x: number, z: number], taken: Map<string, Sign[]>): Sign | null {
+/** Finds a shop's building, and a free stretch of its wall that faces the street. Signs already up are in `taken`, and `plates` gives the street names nearby. The way it chooses is by zhou-boxuan. */
+export function hang(world: World, roads: Roads, shop: Shop, [px, pz]: readonly [x: number, z: number], taken: Map<string, Sign[]>, plates?: (x: number, z: number) => Plate[]): Sign | null {
   if (!onStreet(shop)) return null;
-  const cell = (v: number) => Math.floor(v / 12), around = world.near(px, pz, 22), base = world.ground(px, pz);
+  const cell = (v: number) => Math.floor(v / 12), around = world.near(px, pz, 22), base = world.ground(px, pz), names = plates?.(px, pz) ?? [];
   const free = (s: Sign) => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of taken.get(`${cell(s.x) + i},${cell(s.z) + j}`) ?? []) {
       const dx = o.x - s.x, dz = o.z - s.z, along = Math.abs(dx * s.nz - dz * s.nx), off = Math.abs(dx * s.nx + dz * s.nz);
@@ -48,7 +49,7 @@ export function hang(world: World, roads: Roads, shop: Shop, [px, pz]: readonly 
       // Around a corner, two signs only need to miss each other.
       if (Math.abs(o.nx * s.nx + o.nz * s.nz) < 0.9 && Math.hypot(dx, dz) < Math.max(o.wide, s.wide) / 2 + 0.3) return false;
     }
-    return true;
+    return !names.some((o) => o.nx * s.nx + o.nz * s.nz > 0.7 && Math.abs((o.x - s.x) * s.nx + (o.z - s.z) * s.nz) < 1.5 && Math.abs((o.x - s.x) * s.nz - (o.z - s.z) * s.nx) < (o.wide + s.wide) / 2 + 0.25);
   };
   // Rough outlines have gaps, so a sign on one could float.
   const close = around.filter((s) => !s.rough && s.low < base + 1.5 && s.high > base + 2.9).map((solid) => ({ solid, apart: inside(solid.ring, px, pz) ? 0 : Math.min(...solid.ring.map((a, i) => { const b = solid.ring[(i + 1) % solid.ring.length], dx = b.x - a.x, dy = b.y - a.y, t = Math.max(0, Math.min(1, ((px - a.x) * dx + (-pz - a.y) * dy) / (dx * dx + dy * dy || 1))); return Math.hypot(a.x + dx * t - px, a.y + dy * t + pz); })) })).filter((c) => c.apart < 15).sort((a, b) => a.apart - b.apart);
@@ -90,18 +91,33 @@ export function hang(world: World, roads: Roads, shop: Shop, [px, pz]: readonly 
   return null;
 }
 
-const vertex = /* glsl */ `
-  attribute vec2 aAt; attribute vec3 aOut; attribute float aOpen; varying vec2 vAt; varying vec3 vOut; varying float vOpen; varying float vAway; varying float vDist;
-  void main() { vAt = aAt; vOut = aOut; vOpen = aOpen; vAway = distance(cameraPosition, position); vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const fragment = /* glsl */ `
-  uniform sampler2D uSheet; uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar; varying vec2 vAt; varying vec3 vOut; varying float vOpen; varying float vAway; varying float vDist;
+export const signVertex = /* glsl */ `
+  #ifdef HOURS
+  attribute float aOpen; varying float vOpen;
+  #endif
+  attribute vec2 aAt; attribute vec3 aOut; varying vec2 vAt; varying vec3 vOut; varying float vAway; varying float vDist;
+  void main() {
+    #ifdef HOURS
+    vOpen = aOpen;
+    #endif
+    vAt = aAt; vOut = aOut; vAway = distance(cameraPosition, position); vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }`;
+/** `seen` is how far away a sign can be, and `glow` how bright it is after dark. With `HOURS` defined, that also depends on whether its shop is open. */
+export const signFragment = (seen: number, glow: number) => /* glsl */ `
+  uniform sampler2D uSheet; uniform vec3 uSun, uBeam, uShade, uHorizon; uniform float uNight, uStorm, uFar; varying vec2 vAt; varying vec3 vOut; varying float vAway; varying float vDist;
+  #ifdef HOURS
+  varying float vOpen;
+  #endif
   void main() {
     // Far signs thin out dot by dot, so the skyline stays clean.
-    if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < smoothstep(${(SEEN * 0.72).toFixed(1)}, ${(SEEN - 3).toFixed(1)}, vAway)) discard;
+    if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) < smoothstep(${(seen * 0.72).toFixed(1)}, ${(seen - 3).toFixed(1)}, vAway)) discard;
     vec3 c = texture2D(uSheet, vAt).rgb;
     vec3 lit = c * (uShade * 0.74 + uBeam * 0.36 * max(dot(vOut, uSun), 0.0) * (1.0 - uStorm * 0.75));
+    #ifdef HOURS
     // After dark a sign is bright while its shop is open, dark while it is closed, and in between when nobody knows.
-    lit = mix(lit, c * mix(0.2, 1.12, vOpen) + 0.03 * vOpen, uNight * 0.85);
+    lit = mix(lit, c * mix(0.2, 1.12, vOpen) + 0.03 * vOpen, uNight * ${glow.toFixed(2)});
+    #else
+    lit = mix(lit, c * 1.12 + 0.03, uNight * ${glow.toFixed(2)});
+    #endif
     gl_FragColor = vec4(mix(lit, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 
@@ -128,7 +144,7 @@ const paneFragment = /* glsl */ `
   }`;
 
 /** Signs over the shop doors. They go up as someone comes near, and share one picture. */
-export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: ShopFile, spot: (at: [number, number]) => readonly [x: number, z: number], uniforms: Record<string, THREE.IUniform>, small: boolean) {
+export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: ShopFile, spot: (at: [number, number]) => readonly [x: number, z: number], uniforms: Record<string, THREE.IUniform>, small: boolean, plates?: (x: number, z: number) => Plate[]) {
   const slots = small ? 48 : 96, rows = slots / COLS, waiting = new Map<string, Shop[]>(), taken = new Map<string, Sign[]>(), up = new Map<string, Sign[]>(), key = (x: number, z: number) => `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
   const put = <T>(into: Map<string, T[]>, k: string, v: T) => { const l = into.get(k); if (l) l.push(v); else into.set(k, [v]); };
   const waitForWall = (shop: Shop) => put(waiting, key(...spot(shop.at)), shop);
@@ -139,7 +155,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
   page.flipY = false;
   const at = new Float32Array(slots * 90), uv = new Float32Array(slots * 60), out = new Float32Array(slots * 90), open = new Float32Array(slots * 30), g = new THREE.BufferGeometry();
   for (const [name, a, n] of [["position", at, 3], ["aAt", uv, 2], ["aOut", out, 3], ["aOpen", open, 1]] as const) g.setAttribute(name, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
-  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uSheet: { value: sheet } }, side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ defines: { HOURS: "" }, vertexShader: signVertex, fragmentShader: signFragment(SEEN, 0.85), uniforms: { ...uniforms, uSheet: { value: sheet } }, side: THREE.DoubleSide }));
   mesh.frustumCulled = false; mesh.renderOrder = 12;
   scene.add(mesh);
   const paneAt = new Float32Array(slots * 36), paneUv = new Float32Array(slots * 24), paneOpen = new Float32Array(slots * 12), paneGlow = new Float32Array(slots * 36), glass = new THREE.BufferGeometry();
@@ -224,7 +240,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
       }
       const until = performance.now() + 2.5;
       while (todo.length && performance.now() < until) {
-        const shop = todo.shift()!, s = hang(world, roads, shop, spot(shop.at), taken);
+        const shop = todo.shift()!, s = hang(world, roads, shop, spot(shop.at), taken, plates);
         if (s) { put(up, key(s.x, s.z), s); fresh = true; }
         else if (solids) waitForWall(shop);
       }
@@ -261,9 +277,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
         best = s; near = t;
       }
       if (!best || blocked(near - 0.5)) return null;
-      const { shop } = best, now = nowIn(file.timeZone);
-      const week = weekOf(shop);
-      return { ...shop, week, now: week && openNow(week, now), day: now[0] };
+      return cardOf(best.shop, file.timeZone, weekOf(best.shop));
     },
     /** How many signs are up, for tests. */
     count: () => shown.filter(Boolean).length,

@@ -6,7 +6,7 @@ import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedB
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
-import { checkModel, lowestOf } from "../src/check.mjs";
+import { checkModel, lowestOf, outlinesOf } from "../src/check.mjs";
 import * as THREE from "three";
 import { pick, solidsOf } from "../src/engine/pick.ts";
 
@@ -108,6 +108,23 @@ test("people walk through a contributed bridge, and can still tap it", () => {
   const road = { height: 13, width: 16, ends: [at(-160, 0), at(160, 0)] }, solids = (m, all) => solidsOf({ buildings: [], models: [placeModel(m, center, () => 0)] }, () => 0, all).length;
   assert.deepEqual([solids({ ...model, road }, false), solids({ ...model, road }, true)], [1, 0]);
   assert.deepEqual([solids(model, false), solids(model, true)], [1, 1]);
+});
+
+test("each house of a row that is one model can be tapped", () => {
+  const box = (x, y, w, d) => [at(x, y), at(x + w, y), at(x + w, y + d), at(x, y + d)], houses = [{ building: "w1", outline: box(0, 0, 10, 20) }, { building: "w2", outline: box(10, 0, 10, 20) }], about = { center, reach: 1000, outlines: new Map([["w1", []]]) }, check = (h) => checkModel({ ...model, houses: h }, "old-hall.json", about).join("; ");
+  assert.equal(check(houses), "");
+  assert.match(check([{ ...houses[0], building: "w3" }]), /stands in for/);
+  assert.match(check([houses[1]]), /must include w1/);
+  // Two flat roofs, 12 and 18 m above the spot.
+  const roofs = [[-100, 120, -100], [0, 120, -100], [0, 120, 100], [-100, 120, 100], [0, 180, -100], [100, 180, -100], [100, 180, 100], [0, 180, 100]];
+  const row = { ...model, houses, corners: roofs.flatMap((c, i) => c.map((v, j) => v - (roofs[i - 1]?.[j] ?? 0))), faces: [["#cdc3b1", "stone", 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]] };
+  const scene = { buildings: [], models: [placeModel(row, center, () => 5)] }, solids = solidsOf(scene, () => 5);
+  assert.deepEqual(solids.map((s) => [s.id, s.high]), [["w1", 17], ["w2", 23]]);
+  const down = (x, y) => pick(new THREE.Ray(new THREE.Vector3(x, 100, -y), new THREE.Vector3(0, -1, 0)), solids)?.id;
+  assert.deepEqual([down(5, 5), down(15, 5), down(25, 5)], ["w1", "w2", undefined]);
+  assert.deepEqual([...outlinesOf(scene).keys()], ["w1", "w2"]);
+  const plain = placeModel(model, center, () => 5);
+  assert.ok(!("houses" in plain), "a model without houses is placed as before");
 });
 
 test("a house inside a hollow model can be tapped, and so can the model itself", () => {

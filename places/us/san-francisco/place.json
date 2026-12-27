@@ -96,6 +96,12 @@
       "license": "MIT",
       "url": "https://github.com/unable12/slop-sanfrancisco",
       "used": "Landmark shapes"
+    },
+    {
+      "name": "San Francisco Public Works, Street Tree List",
+      "license": "Open Data Commons Public Domain Dedication and License",
+      "url": "https://data.sf.gov/d/tkzw-k3nq",
+      "used": "Species of street trees"
     }
   ]
 }

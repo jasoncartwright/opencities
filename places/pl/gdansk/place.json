@@ -75,6 +75,10 @@
     "ne": {
       "name": "Gdańsk",
       "region": "województwo pomorskie"
+    },
+    "th": {
+      "name": "กดัญสก์",
+      "region": "จังหวัดปอมอแช"
     }
   },
   "kind": "city",

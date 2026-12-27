@@ -1,26 +1,42 @@
 // Finds which shape each tree on a place's map has, and changes nothing else.
-// The species says it, from the city's own list of trees, or else from OpenStreetMap, where volunteers have recorded the species or the kind of leaves.
+// The species says it, from a survey, the city's own list of trees, or OpenStreetMap.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { shapeFrom, shapeIn, tallOf, SHAPES, withShape } from "../engine/tree-shapes.mjs";
+import { shapeIn, tallOf, SHAPES, withShape } from "../engine/tree-shapes.mjs";
 import { project } from "./geo.mjs";
 import { overpass, RECENT } from "./net.mjs";
-import { cityTrees } from "./records.mjs";
+import { speciesShape } from "./plants.mjs";
+import { cityTrees, treeSurveyIn } from "./records.mjs";
 
 /** How far a tree on the map may stand from the same one in the list, in half meters. A laser scan finds the top of a crown, not the trunk. */
 const APART = 6;
 
-/** The same trees with the shape of the nearest known one. A tree with none close by keeps what it had. `known` holds [east, north, shape] in half meters. */
-export function shapeTrees(rows, known) {
-  const out = Int16Array.from(rows), grid = new Map(), cell = (n) => Math.floor(n / APART), key = (i, j) => `${i},${j}`;
+/** `known` holds [east, north, shape] in half meters. A survey adds a fourth number, the height in meters. */
+export function shapeTrees(rows, known, survey = false) {
+  const apart = survey ? 16 : APART, out = Int16Array.from(rows), grid = new Map(), cell = (n) => Math.floor(n / apart), key = (i, j) => `${i},${j}`;
+  const nearest = new Map(), pairs = [];
   for (const t of known) { const k = key(cell(t[0]), cell(t[1])), l = grid.get(k); if (l) l.push(t); else grid.set(k, [t]); }
   for (let i = 0; i < rows.length; i += 3) {
-    let best = null, least = APART + 0.01;
+    let best = null, least = Infinity;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const t of grid.get(key(cell(rows[i]) + a, cell(rows[i + 1]) + b)) ?? []) {
       const away = Math.hypot(t[0] - rows[i], t[1] - rows[i + 1]);
+      if (away > apart) continue;
+      if (survey) {
+        const other = nearest.get(t);
+        if (!other || away < other.away) nearest.set(t, { i, away });
+        else if (away === other.away) other.i = -1;
+        if (away === least) best = null;
+      }
       if (away < least) { least = away; best = t; }
     }
-    if (best) out[i + 2] = withShape(tallOf(rows[i + 2]), best[2]);
+    if (!best) continue;
+    if (!survey) out[i + 2] = withShape(tallOf(rows[i + 2]), best[2]);
+    else if (best[2]) pairs.push([i, best]);
+  }
+  // Test the height only after finding the nearest tree in both directions. Don't try a more distant one if it fails.
+  for (const [i, t] of pairs) {
+    const { i: other, away } = nearest.get(t), tall = tallOf(rows[i + 2]);
+    if (other === i && (away <= APART || Math.abs(tall / 10 - t[3]) <= 0.35 * t[3])) out[i + 2] = withShape(tall, t[2]);
   }
   return out;
 }
@@ -31,13 +47,20 @@ export async function addTreeShapes(folder, say = () => {}) {
   let far = 0;
   for (let i = 0; i < rows.length; i++) if (i % 3 < 2) far = Math.max(far, Math.abs(rows[i]));
   const a = p.from([-far, -far]), b = p.from([far, far]), box = [a.lat, a.lon, b.lat, b.lon].map((n) => Number(n.toFixed(5)));
-  const own = await cityTrees(place.center, box);
-  const list = own?.list ?? (await overpass(`[out:json][timeout:180];(${["species", "genus", "taxon", "leaf_type"].map((k) => `node["natural"="tree"]["${k}"](${box.join(",")});`).join("")});out body;`, { maxAge: RECENT })).map((e) => ({ lat: e.lat, lon: e.lon, shape: shapeFrom(e.tags) }));
-  const named = shapeTrees(rows, list.map((t) => [...p.to(t), t.shape ?? 0])), counts = {};
+  const own = await cityTrees(place.center, box, true), survey = treeSurveyIn(place.center);
+  const list = own?.list ?? (await overpass(`[out:json][timeout:180];(${["species", "taxon"].map((k) => `node["natural"="tree"]["${k}"](${box.join(",")});`).join("")});out body;`, { maxAge: RECENT })).map(({ lat, lon, tags }) => ({ lat, lon, shape: speciesShape(tags.species ?? tags.taxon, tags["taxon:cultivar"] ?? tags.cultivar) }));
+  const mapped = shapeTrees(rows, list.map((t) => [...p.to(t), t.shape ?? 0])), counts = {};
+  const named = survey ? shapeTrees(mapped, (await survey.read()).map((t) => [...p.exact(t), t.shape, t.tall]), true) : mapped;
   for (let i = 2; i < named.length; i += 3) { const k = SHAPES[shapeIn(named[i])]; counts[k] = (counts[k] ?? 0) + 1; }
   writeFileSync(join(folder, "trees.bin"), Buffer.from(named.buffer));
-  const credit = place.sources?.find((s) => s.url === own?.source.url);
-  if (credit && credit.used !== own.source.used) writeFileSync(file, text.replace(JSON.stringify(credit.used), JSON.stringify(own.source.used)));
-  say(`Shapes of trees: ${Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${n} ${k}`).join(", ")}.`);
+  const source = survey?.source ?? own?.source, credit = source && place.sources.find((s) => s.url === source.url);
+  if (source && !credit) {
+    const sources = (list) => JSON.stringify(list, null, 2).replaceAll("\n", "\n  ");
+    const more = [...place.sources, own?.shapeSource ? { ...source, used: own.shapeSource } : source];
+    const updated = text.replace(sources(place.sources), sources(more));
+    writeFileSync(file, updated === text ? JSON.stringify({ ...place, sources: more }, null, 2) + "\n" : updated);
+  } else if (credit && credit.used !== source.used && credit.used !== own?.shapeSource) writeFileSync(file, text.replace(JSON.stringify(credit.used), JSON.stringify(source.used)));
+  const total = rows.length / 3;
+  say(`Shapes of trees: ${total - (counts.usual ?? 0)} of ${total} named. ${Object.entries(counts).sort((x, y) => y[1] - x[1]).map(([k, n]) => `${n} ${k}`).join(", ")}.`);
   return counts;
 }

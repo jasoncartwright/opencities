@@ -78,11 +78,14 @@ export function fieldsFrom(green, half) {
   return rings;
 }
 
+/** How much trees thin out at a spot, from 0 in the middle of a grove to 1 at half its width past its edge. Each grove is [east, north, radius], all in half meters. */
+export const thinsAround = (groves) => ([x, y]) => groves.reduce((least, [a, b, r]) => Math.min(least, Math.max(0, (Math.hypot(x - a, y - b) / r - 1) * 2)), 1);
+
 /** What WorldCover calls trees and farmland. */
 const TREES = 10, FARMED = 40;
 
 /** Reads one clear day of Sentinel-2 and the land cover, as kept by Microsoft's Planetary Computer. `day` and `cover` are their names there. */
-export async function greeneryFor([lat0, lon0], half, { day, cover }) {
+export async function greeneryFor([lat0, lon0], half, { day, cover, groves }) {
   const kx = METERS * Math.cos((lat0 * Math.PI) / 180), box = [lon0 - half / kx, lat0 - half / METERS, lon0 + half / kx, lat0 + half / METERS];
   const read = async (ask, channels) => {
     const { data, info } = await sharp(await getBytes(`https://planetarycomputer.microsoft.com/api/data/v1/item/bbox/${box.map((v) => v.toFixed(6)).join(",")}/${SIZE}x${SIZE}.png?${new URLSearchParams(ask)}`, { timeout: 60_000 })).raw().toBuffer({ resolveWithObject: true });
@@ -98,6 +101,7 @@ export async function greeneryFor([lat0, lon0], half, { day, cover }) {
   const kind = (x, y) => { const c = Math.floor(((x / 2 + half) / (2 * half)) * SIZE), r = Math.floor(((half - y / 2) / (2 * half)) * SIZE); return c < 0 || r < 0 || c >= SIZE || r >= SIZE ? 0 : land[(r * SIZE + c) * step]; };
   const farmed = (x, y) => kind(x, y) === FARMED;
   return Object.assign(tree, {
+    ...(groves && { thins: thinsAround(groves.map(([lat, lon, r]) => [(lon - lon0) * kx * 2, (lat - lat0) * METERS * 2, r * 2])) }),
     // Outside parks, a green spot may also be a crop or a lawn.
     wild: (q) => !farmed(...q) && tree(q, kind(...q) === TREES ? 1 : 0.3),
     fields: fieldsFrom((x, y) => (farmed(x, y) ? 0.8 : green(x, y)), half),

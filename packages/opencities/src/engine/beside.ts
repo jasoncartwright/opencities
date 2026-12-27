@@ -17,7 +17,7 @@ export function addTraveler(scene: THREE.Scene, ...parts: THREE.Object3D[]) {
 }
 
 /** A map right next to this one. */
-export type Neighbor = Area & { name: string };
+export type Neighbor = Area & { name: string; /** How much graphics memory its shapes take, in megabytes. */ shapes?: number };
 type City = Awaited<ReturnType<typeof buildCity>>;
 type Eye = { x: number; z: number; angle: number; half: number };
 
@@ -41,16 +41,26 @@ export function drawerOf(areas: Area[], at: [lat: number, lon: number]) {
 
 /** How many neighbors are drawn at once, so a phone never holds more than this one and three more. A place can have any number. */
 export const MOST = 3;
+/** The most graphics memory that this map and the neighbors drawn with it may take for shapes, in megabytes. */
+export const ROOM = 250;
 /** How much closer another neighbor must be to take the place of one that is already here, in meters, so two never keep taking turns. */
 const STAY = 400;
 /** How long the view must want the same neighbors before one is let go, in milliseconds, so turning around doesn't load the same maps again and again. */
 const CALM = 700;
+/** How far the view must be in a neighbor before that one comes first, in meters, so moving along a border changes nothing. */
+const PAST = 100;
 
-/** Which neighbors to have open: the closest ones in view. `away` is the distance to each, or null where it isn't in view. One that is here stays until its place is needed. */
-export function closest(away: (number | null)[], here: boolean[], most = MOST) {
-  const wanted = away.flatMap((d, i) => (d === null ? [] : [[Math.max(0, d - (here[i] ? STAY : 0)), i]])).sort((a, b) => a[0] - b[0] || Number(here[b[1]]) - Number(here[a[1]])).slice(0, most).map(([, i]) => i);
-  const spare = here.flatMap((h, i) => (h && !wanted.includes(i) ? [i] : [])), room = most - wanted.filter((i) => !here[i]).length - here.filter(Boolean).length;
-  return { wanted, leave: spare.sort((a, b) => (away[b] ?? Infinity) - (away[a] ?? Infinity) || 0).slice(0, Math.max(0, -room)) };
+/** Which neighbors to have open: the closest ones in view. `away` is the distance to each, null where it isn't in view, or below zero where the view is in it. One that is here stays until its place is needed. `sizes` says how much memory each takes, and `room` how much is left for all of them. The closest one always comes, however large, or someone who goes there would find nothing. */
+export function closest(away: (number | null)[], here: boolean[], { most = MOST, sizes = [], room = Infinity }: { most?: number; sizes?: number[]; room?: number } = {}) {
+  const size = (i: number) => sizes[i] ?? 0, order = away.flatMap((d, i) => (d === null ? [] : [[d < 0 ? d : Math.max(0, d - (here[i] ? STAY : 0)), i]])).sort((a, b) => a[0] - b[0] || Number(here[b[1]]) - Number(here[a[1]])).map(([, i]) => i);
+  const wanted: number[] = [], leave: number[] = [];
+  let used = 0;
+  for (const i of order) if (wanted.length < most && (!wanted.length || used + size(i) <= room)) { wanted.push(i); used += size(i); }
+  const spare = here.flatMap((h, i) => (h && !wanted.includes(i) ? [i] : [])).sort((a, b) => (away[b] ?? Infinity) - (away[a] ?? Infinity) || 0);
+  let count = wanted.length + spare.length;
+  for (const i of spare) used += size(i);
+  for (const i of spare) if (count > most || used > room) { leave.push(i); count--; used -= size(i); }
+  return { wanted, leave };
 }
 /** Each map measures longitude at its own latitude. Line up the camera's
  * target in both maps, preserving its distance and angle to the traveler. */
@@ -91,7 +101,7 @@ const UNCUT = /* glsl */ `
 /** Draws the cities next to this one in the same picture, so a map has no end where another one begins. Each spot is drawn by one city only. */
 export function besides({ place, low, renderer, base, get, rest, gone, eye, wake, credit, sky }: {
   sky: City["pictures"]["uniforms"];
-  place: Place & { beside: Neighbor[] };
+  place: Place & { beside: Neighbor[]; shapes?: number };
   /** How high the lowest ground is above the sea. */
   low: number;
   renderer: THREE.WebGLRenderer;
@@ -118,7 +128,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
   const open: (Open | null)[] = near.map(() => null), asked = near.map(() => 0), tries = near.map(() => 0), mine = { value: new THREE.Vector4(0, 0, 0, 1) };
   const seen = new WeakSet<THREE.Material>();
   /** Every surface learns to leave out what another city draws. */
-  const teach = (scene: THREE.Scene, own: typeof mine) => scene.traverse((o) => {
+  const teach = (scene: THREE.Object3D, own: typeof mine) => scene.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     if (!m || traveling.has(o)) return;
     for (const material of [m].flat()) {
@@ -132,9 +142,20 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
       material.needsUpdate = true;
     }
   });
-  let street = false, closed = false, ready = false, help = false, time: Parameters<City["setTime"]>[0] | null = null, weather: Parameters<City["setWeather"]>[0] = null;
+  let street = false, closed = false, ready = false, help = false, time: Parameters<City["setTime"]>[0] | null = null, weather: Parameters<City["setWeather"]>[0] = null, bloom: boolean | null = null;
   let calm = { key: "", since: 0 }, again: ReturnType<typeof setTimeout> | undefined;
   const over = () => closed || gone();
+  const sizes = near.map((a) => a.shapes ?? 0), room = ROOM - (place.shapes ?? 0);
+  /** The neighbor that draws a spot and everything close to it, or -1. */
+  const around = (x: number, z: number) => {
+    const [who, ...others] = [[0, 0], [PAST, 0], [-PAST, 0], [0, PAST], [0, -PAST]].map(([a, b]) => {
+      const i = Math.floor((x + a - x0) / dx), j = Math.floor((z + b - z0) / dz);
+      return i < 0 || j < 0 || i >= cols || j >= rows ? 0 : whose[j * cols + i];
+    });
+    return others.every((o) => o === who) ? who - 1 : -1;
+  };
+  /** Whether a neighbor can come now, next to those that are here or on their way. */
+  const fits = (i: number) => { const others = near.flatMap((_, k) => (open[k] || asked[k] ? [k] : [])); return !others.length || (others.length < MOST && others.reduce((sum, k) => sum + sizes[k], sizes[i]) <= room); };
 
   /** Works out who draws what, a few rows at a time. */
   const map = (async () => {
@@ -165,7 +186,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     if (quit()) return;
     const from = (a: [number, number]): [number, number] => { const [e, n] = flatten(theirPlace.center)(a); return [e / 2, n / 2]; }, { near: close, mid } = theirPlace.photoSpots ?? {};
     const looked = [close, mid, theirPlace.view?.at, theirPlace.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([e, n]): [number, number] => [e, -n]);
-    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), ...(theirPlace.clock && { hours: `${folder}/hours.json` }), first: true, stream: plan.stream === true }, rest);
+    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), ...(theirPlace.clock && { hours: `${folder}/hours.json` }), blossoms: theirPlace.blossoms, first: true, stream: plan.stream === true }, rest);
     if (quit()) return city.dispose();
     let shown = false;
     const coming = bringIn({
@@ -177,7 +198,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     });
     await coming.opening;
     if (quit()) { coming.stop(); return city.dispose(); }
-    city.setHelp(help); if (time) city.setTime(time); city.setWeather(weather);
+    city.setHelp(help); if (time) city.setTime(time); city.setWeather(weather); city.setBloom(bloom);
     for (let n = 0; n < 3; n++) city.settle(1);
     await city.load(renderer, wake, rest);
     if (quit()) { coming.stop(); return city.dispose(); }
@@ -193,11 +214,11 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     void coming.whole.then(() => { if (!over() && open[i]?.city === city) { city.shade(); wake(); } });
     wake();
   };
-  /** Opens the map of a neighbor, once. After a failure it waits before it tries again. */
+  /** Opens the map of a neighbor, once. After a failure it waits before it tries again, and one that waited for its room can come. */
   const want = (i: number) => {
     if (over() || asked[i] || open[i] || performance.now() < tries[i]) return;
     asked[i] = 1;
-    load(i).catch(() => { tries[i] = performance.now() + 10_000; }).finally(() => { asked[i] = 0; });
+    load(i).catch(() => { tries[i] = performance.now() + 10_000; }).finally(() => { asked[i] = 0; if (!over()) wake(); });
   };
   const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), shifted = new THREE.PerspectiveCamera(), turned = new THREE.Matrix4();
   const each = (f: (o: Open) => void) => { for (const o of open) if (o) f(o); };
@@ -228,17 +249,18 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     look(camera: THREE.PerspectiveCamera, at: THREE.Vector3, far: number) {
       if (!ready) return;
       frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      const away = owned.map((b, i) => { if (b.isEmpty() || (!open[i] && performance.now() < tries[i])) return null; const d = b.distanceToPoint(at); return d < far && frustum.intersectsBox(b) ? d : null; });
-      const { wanted, leave } = closest(away, open.map((o, i) => !!o || !!asked[i]));
+      const inside = around(at.x, at.z);
+      const away = owned.map((b, i) => { if (b.isEmpty() || (!open[i] && performance.now() < tries[i])) return null; if (i === inside) return -1; const d = b.distanceToPoint(at); return d < far && frustum.intersectsBox(b) ? d : null; });
+      const { wanted, leave } = closest(away, open.map((o, i) => !!o || !!asked[i]), { sizes, room });
       // One that is still on its way can't be let go, so its place is free a little later.
       const key = wanted.slice().sort((a, b) => a - b).join(), now = performance.now();
       if (key !== calm.key) calm = { key, since: now };
       if (leave.length) { if (now - calm.since >= CALM) leave.forEach(close); else { clearTimeout(again); again = setTimeout(wake, CALM); } }
-      for (const i of wanted) if (!open[i] && !asked[i] && open.filter((o, k) => o || asked[k]).length < MOST) want(i);
+      for (const i of wanted) if (!open[i] && !asked[i] && fits(i)) want(i);
     },
     /** Whether every neighbor in view is there. */
     settled: () => ready && !asked.some(Boolean),
-    teach: (scene: THREE.Scene) => teach(scene, mine),
+    teach: (scene: THREE.Object3D) => teach(scene, mine),
     step(settle: number, dt: number, roaming = false) {
       street = roaming;
       each(({ city }) => { city.close(street); city.settle(settle); city.update(dt); });
@@ -275,6 +297,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     },
     setHelp(on: boolean) { help = on; each(({ city }) => city.setHelp(on)); },
     setTime(t: Parameters<City["setTime"]>[0]) { time = t; each(({ city }) => city.setTime(t)); },
+    setBloom(on: boolean | null) { bloom = on; each(({ city }) => city.setBloom(on)); },
     setWeather(w: Parameters<City["setWeather"]>[0]) { weather = w; each(({ city }) => city.setWeather(w)); },
     restore() { each(({ city }) => city.restore(renderer, wake)); },
     /** Keep just the other side of the crossing warm, including the view looking back. */

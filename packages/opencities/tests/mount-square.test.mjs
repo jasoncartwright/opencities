@@ -215,3 +215,15 @@ test("first steps remain standing when a square leaves", async t => {
   assert.equal(city.pieces().length, 1);
   assert.deepEqual(city.pieces()[0].corners(), firstRoof);
 });
+
+test("a tree's shadow grows with its crown, and none shows while trees are still being planted", async t => {
+  const city = await cityOf(t), before = [...city.scene.children], real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new Int16Array([0, 0, 80, 40, 40, 120]).buffer });
+  await new Promise(done => city.load(renderer, done, async () => {}));
+  const grown = tileMeshes(city, before).filter(m => m.geometry.attributes.aTree).map(m => m.material.uniforms.uGrown);
+  assert.ok(grown.length >= 3, "crowns near and far, and shadows");
+  assert.ok(grown.every(g => g.value === 0));
+  city.settle(0.5);
+  assert.ok(grown.every(g => g.value === 0.5));
+});

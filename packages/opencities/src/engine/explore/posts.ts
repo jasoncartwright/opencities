@@ -5,13 +5,13 @@ import type { Piece, Roads } from "./roads.ts";
 import type { Post } from "./things.ts";
 
 export type LampSpot = readonly [x: number, y: number, z: number, wide: number];
-const REACH = 280, AGAIN = 70, MOST = 700;
+const REACH = 280, AGAIN = 70, MOST = 700, NAMED = 140;
 
 /** Joins colored pieces into one shape, so all posts of a kind are drawn at once. */
-function join(list: [g: THREE.BufferGeometry, color: string, lens?: number][]) {
+export function join(list: [g: THREE.BufferGeometry, color: string, lens?: number][]) {
   const position: number[] = [], normal: number[] = [], color: number[] = [], lens: number[] = [];
   for (const [g, c, l = -1] of list) {
-    const f = g.toNonIndexed(), rgb = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace).toArray();
+    const f = g.index ? g.toNonIndexed() : g, rgb = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace).toArray();
     position.push(...f.attributes.position.array); normal.push(...f.attributes.normal.array);
     for (let i = 0; i < f.attributes.position.count; i++) { color.push(...rgb); lens.push(l); }
     g.dispose(); f.dispose();
@@ -43,6 +43,9 @@ const fragment = /* glsl */ `
     gl_FragColor = vec4(mix(c, uHorizon, smoothstep(uFar * 0.32, uFar * 1.25, vDist)), 1.0);
   }`;
 
+/** How posts and postboxes are lit. `uRound` is the time that traffic lights follow. */
+export const paintOf = (uniforms: Record<string, THREE.IUniform>, round: THREE.IUniform<number> = { value: 0 }) => new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uRound: round } });
+
 /** Where traffic lights stand: before each crossing of two main streets, on the side people drive on. `turn` faces the drivers. */
 export function signalsNear(roads: Roads, x: number, z: number, far: number, left = false) {
   const pieces = [...roads.near(x, z, far)], met = roads.crossings(pieces), out: { x: number; z: number; turn: number; first: boolean }[] = [];
@@ -69,15 +72,16 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
   const lens = (y: number, c: string, n: number): [THREE.BufferGeometry, string, number] => [new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12).rotateX(Math.PI / 2).translate(0, y, 0.19), c, n];
   const lamp = join([[pole(8.1, 0.09), "#3d4346"], [new THREE.CylinderGeometry(0.17, 0.2, 1.2, 8).translate(0, 0.1, 0), "#33383b"], [box(0.08, 0.08, 1.5, 0, 8.08, 0.7), "#3d4346"], [box(0.28, 0.12, 0.7, 0, 8.06, 1.5), "#4b5256"], [box(0.2, 0.03, 0.55, 0, 7.98, 1.5), "#d9d4c4", 3]]);
   const signal = join([[pole(4.4, 0.08), "#3a3f42"], [box(0.36, 1.08, 0.28, 0, 3.8, 0.02), "#24282a"], lens(4.14, "#8a2d26", 0), lens(3.8, "#8a6c24", 1), lens(3.46, "#1f7a4c", 2)]);
-  const round = { value: 0 }, material = new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms: { ...uniforms, uRound: round } });
-  const kinds = [lamp, signal].map((g) => {
+  const name = join([[pole(3.2, 0.045), "#7d8486"]]);
+  const round = { value: 0 }, material = paintOf(uniforms, round);
+  const kinds = [lamp, signal, name].map((g) => {
     const first = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1), m = new THREE.InstancedMesh(g.setAttribute("aFirst", first), material, MOST);
     m.frustumCulled = false; m.renderOrder = 10; m.count = 0;
     scene.add(m);
     return { m, first };
   });
   const seat = new THREE.Object3D(), indoors = (x: number, z: number) => world.floor(x, world.ground(x, z) + 0.5, z) > world.ground(x, z) + 0.45 || world.push({ x, y: world.ground(x, z), z }, 0.1, 2);
-  let paths: Roads | undefined;
+  let paths: Roads | undefined, names: ((x: number, z: number, far: number) => { x: number; z: number }[]) | undefined;
   let cx = Infinity, cz = Infinity;
   const put = ({ m, first }: (typeof kinds)[number], x: number, z: number, turn: number, one: boolean) => {
     if (m.count >= MOST) return;
@@ -87,6 +91,8 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
   return {
     round,
     keepClear(net: Roads) { paths = net; cx = Infinity; },
+    /** Posts with the names of streets, where a city has them. */
+    named(near: NonNullable<typeof names>) { names = near; cx = Infinity; },
     follow(x: number, z: number, dt: number) {
       round.value = (round.value + dt) % ROUND;
       if (Math.hypot(x - cx, z - cz) < AGAIN) return;
@@ -102,6 +108,7 @@ export function postsOf(scene: THREE.Scene, roads: Roads, world: World, uniforms
         else { put(kinds[0], px, pz, Math.atan2(ix, iz), false); solid.push({ x: px, z: pz, r: 0.18, tall: 8 }); }
       });
       for (const s of country ? [] : signalsNear(roads, x, z, REACH, left)) if ((!paths || paths.edge(s.x, s.z) >= 0.3) && !indoors(s.x, s.z)) { put(kinds[1], s.x, s.z, s.turn, s.first); solid.push({ x: s.x, z: s.z, r: 0.1, tall: 4.4 }); }
+      for (const p of names?.(x, z, NAMED) ?? []) { put(kinds[2], p.x, p.z, 0, false); solid.push({ x: p.x, z: p.z, r: 0.06, tall: 3.2 }); }
       for (const { m, first } of kinds) { m.instanceMatrix.needsUpdate = true; first.needsUpdate = true; }
       dim(out);
       stand(solid);
