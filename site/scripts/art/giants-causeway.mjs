@@ -20,6 +20,8 @@ const PARTS = [
   { id: "giants-causeway-middle", name: "Giant's Causeway", building: "w177043247", at: [-60, -70], own: (q) => !inside(q, GRAND) && [MIDDLE, LITTLE, GATE].some((r) => inside(q, r)) },
 ];
 
+/** Whether a column belongs to any part. Past the last ones there is only the shore, a little lower, so their sides go down into it. */
+const drawn = ({ i, j }, pitch) => PARTS.some((p) => p.own([(i + (j & 1) / 2) * pitch, j * pitch * 0.866]));
 /** The same random numbers from 0 to 1 on every run. */
 const roll = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
 
@@ -81,7 +83,7 @@ function draw(part, pitch, base, { plain = false } = {}) {
     // A side shows only above the neighbor's own top.
     const side = blend(color, BASALT, 0.5), lichen = s.h > 3 && gold > 0.5 ? 0.45 * (gold - 0.3) : 0;
     corners.forEach((a, k) => {
-      const b = corners[(k + 1) % corners.length], o = a.beyond, beyond = (q) => (o && o.h !== null && o.h >= -0.2 ? topAt(o, q.x, q.y) : min(q.h - 0.1, -0.6)), [la, lb] = [beyond(a), beyond(b)];
+      const b = corners[(k + 1) % corners.length], o = a.beyond, beyond = (q) => (o && o.h !== null && o.h >= -0.2 ? topAt(o, q.x, q.y) - (drawn(o, pitch) ? 0 : 0.8) : min(q.h - 0.1, -0.6)), [la, lb] = [beyond(a), beyond(b)];
       if (max(a.h - la, b.h - lb) < 0.02) return;
       const n = unitOf([b.y - a.y, 0, b.x - a.x]), fall = max(a.h - la, b.h - lb), cuts = [0];
       if (fall > s.joint * 1.4 && !plain) for (let d = s.joint * (0.5 + s.first); d < fall - 0.12; d += s.joint) cuts.push(d);

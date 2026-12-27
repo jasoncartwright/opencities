@@ -1,6 +1,8 @@
 // Where models of the ground itself stand on the Causeway Coast. causeway-ground.mjs keeps the map's own ground hidden under them, and each model's script draws what is inside.
 /** The middle of the Giant's Causeway. */
 export const CAUSEWAY = [55.241, -6.5118];
+/** Where people start to walk: the flat path beside the columns. `walk` in place.json is the same spot. The map puts them on its own ground first, so that comes up to just under the model there. */
+export const START = [55.24006, -6.51107];
 /** Where the columns are, in meters east and north of HOME, traced from the survey's own photo and scan. */
 export const GRAND = [[-15, 96], [-9, 87], [-9, 73], [0, 66], [14, 55], [19, 40], [21, 21], [28, 14], [36, 1], [34, -13], [38, -17], [44, -28], [49, -41], [52, -54], [57, -66], [61, -79], [66, -96], [66, -108], [58, -109], [57, -96], [50, -82], [40, -79], [32, -70], [22, -66], [13, -55], [6, -42], [-6, -29], [-15, -21], [-21, -9], [-30, 6], [-32, 14], [-27, 29], [-23, 42], [-23, 61], [-23, 76], [-22, 90]];
 export const MIDDLE = [[-33, -48], [-20, -50], [-8, -54], [4, -62], [16, -68], [28, -72], [38, -82], [47, -86], [42, -92], [34, -100], [20, -103], [4, -104], [-8, -108], [-14, -100], [-14, -88], [-10, -80], [-22, -76], [-32, -66]];

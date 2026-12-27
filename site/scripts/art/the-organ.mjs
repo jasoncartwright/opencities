@@ -39,4 +39,4 @@ function draw(wide, tier) {
 }
 const full = draw(0.5, 1.3), small = draw(0.9, 4);
 console.log(`Foot ${line[0].foot.toFixed(1)} to ${line.at(-1).foot.toFixed(1)} m, top ${line[0].top.toFixed(1)} to ${line.at(-1).top.toFixed(1)} m. ${full.count()} triangles, ${small.count()} on a phone`);
-await putPainted(folder, { id: "the-organ", name: "The Organ", building: "w177043247", partly: true, at: map.spot(AT), by: "jasoncartwright", source: SCAN, license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/the-organ.mjs. Where the rock face runs, its foot and its top come from Northern Ireland's laser scan of its coast. The single columns are made up." }, { full, small });
+await putPainted(folder, { id: "the-organ", name: "Giant's Causeway", building: "w177043247", partly: true, at: map.spot(AT), by: "jasoncartwright", source: SCAN, license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/the-organ.mjs. Where the rock face runs, its foot and its top come from Northern Ireland's laser scan of its coast. The single columns are made up." }, { full, small });

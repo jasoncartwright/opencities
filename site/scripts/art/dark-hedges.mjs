@@ -3,12 +3,15 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { project } from "../../../packages/opencities/src/builder/geo.mjs";
+import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { ROUND, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
 import { lightOf, painted, putPainted, unitOf } from "./painted.mjs";
 import { around, noise } from "./scan-ground.mjs";
 
 const { cos, floor, hypot, max, min, PI, sin } = Math, folder = process.argv[2], read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8"));
-const HOME = [55.1347, -6.3809], map = around(HOME, read("place.json").center), land = map.land(read("scene.json").hills), AT = [0, 0], base = land(AT);
+const HOME = [55.1347, -6.3809], map = around(HOME, read("place.json").center), { hills } = read("scene.json"), AT = [0, 0], base = map.land(hills)(AT), ground = groundOf(hills);
+/** The ground exactly as people walk on it, in flat triangles. */
+const land = ([x, y]) => ground(x + map.offset[0], -(y + map.offset[1]));
 /** The middle of the road along the rows (OpenStreetMap way 1061037719), in meters east and north of HOME. */
 const ROAD = [[164, -200.5], [80, -108.4], [-66.2, 52.2], [-226, 218.5]], parts = ROAD.slice(1).map((q, i) => hypot(q[0] - ROAD[i][0], q[1] - ROAD[i][1])), LONG = parts.reduce((a, b) => a + b);
 const along = (d) => { let i = 0; while (i < parts.length - 1 && d > parts[i]) d -= parts[i++]; const [a, b] = [ROAD[i], ROAD[i + 1]], l = parts[i], u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { at: [a[0] + u[0] * d, a[1] + u[1] * d], side: [-u[1], u[0]] }; };
@@ -20,6 +23,21 @@ const plus = (a, b, t = 1) => a.map((v, j) => v + b[j] * t), cross = (a, b) => [
 
 // A tree every 12 m or so on each side. About one in ten has fallen in a storm, and left a gap.
 const TREES = []; for (const s of [-1, 1]) for (let d = s > 0 ? 4 : 9, k = 0; d < LONG - 2; k++) { const r = dice(k * 2 + (s > 0 ? 1 : 0) + 31), { at, side } = along(d), off = s * (5.1 + r() * 1.4); if (r() > 0.09) { let x = at[0] + side[0] * off, y = at[1] + side[1] * off; const [e, n] = half(x, y); x += (Math.round(e) - e) / 2; y += (Math.round(n) - n) / 2; TREES.push({ x, y, up: land([x, y]) - base, road: [-side[0] * s, -side[1] * s], seed: k * 7 + (s > 0 ? 3 : 0), tall: 16 + r() * 2, crown: 19.5 + r() * 3 }); } d += 10 + r() * 4.5; }
+
+// The leaves are crowns of the map's own, one over every trunk, wide enough to meet over the road. The map draws a trunk and a stem under each, which these must hide. How wide they are and which way they lean depends on a tree's place in trees.bin, so ours take the places where they are slim, and the others move up.
+const file = join(folder, "trees.bin"), raw = readFileSync(file), list = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), others = [], line = ROAD.map(([x, y]) => half(x, y)), off = (q) => min(...line.slice(1).map((b, i) => { const a = line[i], w = [b[0] - a[0], b[1] - a[1]], t = max(0, min(1, ((q[0] - a[0]) * w[0] + (q[1] - a[1]) * w[1]) / (w[0] ** 2 + w[1] ** 2))); return hypot(q[0] - a[0] - w[0] * t, q[1] - a[1] - w[1] * t); }));
+// Those that this script planted before go first.
+for (let i = 0; i < list.length; i += 3) if (off([list[i], list[i + 1]]) > 30) others.push([list[i], list[i + 1], list[i + 2]]);
+/** The number that varies a tree, and how wide it makes it: `planting` in engine/detail.ts and `stand` in engine/shaders.ts. */
+const varied = (k) => (k * 3 * 0.137) % 1, wideOf = (v) => 0.85 + 0.4 * ((v * 17.3) % 1), planted = new Array(others.length + TREES.length);
+for (let k = planted.length - 1, t = TREES.length - 1; t >= 0; k--) if (wideOf(varied(k)) < 0.92) { const tree = TREES[t--]; tree.varied = varied(k); planted[k] = [...half(tree.x, tree.y).map(Math.round), withShape(Math.round(tree.crown * 10), ROUND)]; }
+for (let k = 0, o = 0; k < planted.length; k++) planted[k] ??= others[o++];
+/** Where the map's own stem is at a height, in meters east and north of the tree's middle, and how thick: `broadleaf` in engine/explore/grow.ts. */
+function stemOf(tree) {
+  let s = (ROUND * 101 + 29 + (floor(tree.varied * 74) % 2) * 73) * 7919 + 13; const roll = () => { s = (s * 16807) % 2147483647; return -0.03 + (0.06 * s) / 2147483647; }, lean = [roll(), roll()], a = tree.varied * 43, wide = wideOf(tree.varied), tall = tree.crown;
+  const knots = [[0, 0, 0, 1.08], [0.186, 0.006, 0, 0.89], [0.31, 0, 0, 0.74], [0.5676, ...lean, 0.46], [0.77, 0, 0, 0.01]];
+  return (h) => { const f = max(0, min(0.769, h / tall)), i = knots.findIndex((k) => k[0] > f), [p, q] = [knots[i - 1], knots[i]], t = (f - p[0]) / (q[0] - p[0]), [x, z, r] = [1, 2, 3].map((j) => (p[j] + (q[j] - p[j]) * t) * tall * wide); return { at: [x * cos(a) - z * sin(a), -(x * sin(a) + z * cos(a))], thick: r * 0.028 }; };
+}
 
 const BARK = [126, 121, 110], MOSS = [92, 98, 62];
 /** `sides` around a trunk, a limb, a branch and a twig, and `cuts` along each. */
@@ -42,7 +60,8 @@ function draw({ sides, cuts, road }) {
       }
       // The foot of a trunk spreads into its roots, and it swells again where the limbs leave it.
       if (!depth) { radii[0] = thick * 1.7; if (n > 2) { radii[1] = thick * 1.12; radii[n] = thick * 1.05; } }
-      if (sides[depth]) tube(path, radii, sides[depth], tint);
+      // A trunk narrows into its limbs, or its open end would show as a rim.
+      if (sides[depth]) tube(depth ? path : [...path, plus(path.at(-1), d, 0.35), plus(path.at(-1), d, 0.8)], depth ? radii : [...radii, radii[n] * 0.74, radii[n] * 0.3], sides[depth], tint);
       if (depth === 3 || !sides[depth + 1]) return;
       const many = depth ? 3 : 4 + floor(r() * 3), turn = r() * 2 * PI;
       for (let k = 0; k < many; k++) {
@@ -52,8 +71,8 @@ function draw({ sides, cuts, road }) {
       }
     };
     // The map draws a plain trunk under every crown. This one goes around it, and so does the middle limb, up into the leaves.
-    const fork = 2.9 + r() * 1.7, plain = (h) => tree.crown * (0.028 - 0.0311 * (h / tree.crown)) + 0.07; grow([tree.x, tree.y, tree.up - 0.5], [0, 0, 1], fork, max(plain(0) + 0.05, 0.62 + r() * 0.25), 0);
-    if (sides[1]) { const rise = [fork - 0.7, fork + 1, 6, 8, 10]; tube(rise.map((h) => [tree.x, tree.y, tree.up + h]), rise.map((h) => max(0.05, plain(h))), sides[1], tint); }
+    const fork = 2.9 + r() * 1.7, stem = stemOf(tree); grow([tree.x, tree.y, tree.up - 0.5], [0, 0, 1], fork, max(stem(0).thick * 1.28 + 0.04, 0.58 + r() * 0.22), 0);
+    if (sides[1]) { const rise = [fork - 0.7, fork + 1, 0.31 * tree.crown, 0.42 * tree.crown, 0.5676 * tree.crown, 0.7 * tree.crown].map((h) => [h, stem(h)]); tube(rise.map(([h, { at }]) => [tree.x + at[0], tree.y + at[1], tree.up + h]), rise.map(([, { thick }]) => max(0.05, thick * 1.25 + 0.04)), sides[1], tint); }
   }
   // The road, with fallen leaves along its edges, a hand's width over the map's ground.
   const across = [-3.1, -2.5, -1.2, 0, 1.2, 2.5, 3.1], spot = (d, o) => { const { at, side } = along(max(0, min(LONG - 0.01, d))), x = at[0] + side[0] * o, y = at[1] + side[1] * o, far = Math.abs(o), v = (0.86 + 0.3 * noise(x * 0.6, y * 0.6, 3)) * (far < 0.6 ? 1.04 : 1); return [[x - AT[0], land([x, y]) - base + (far > 3 ? 0.02 : 0.1), -(y - AT[1])], [0, 1, 0], (far > 3 ? [104, 98, 66] : far > 2 ? [106, 98, 82] : [112, 111, 108]).map((c) => c * v)]; };
@@ -64,8 +83,5 @@ const full = draw({ sides: [10, 7, 4, 3], cuts: [5, 7, 4, 2], road: 3 }), small 
 console.log(`${TREES.length} trees along ${LONG.toFixed(0)} m. ${full.count().toLocaleString("en")} triangles, ${small.count().toLocaleString("en")} on a phone`);
 await putPainted(folder, { id: "the-dark-hedges", name: "The Dark Hedges", building: "r6577233", at: map.spot(AT), by: "jasoncartwright", open: true, source: "https://www.openstreetmap.org/relation/6577233", license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/dark-hedges.mjs. The road and the length of the rows come from OpenStreetMap. Where each tree stands, its height and its branches are made up, after photos on Wikimedia Commons." }, { full, small, light: lightOf(far) });
 
-// The leaves: a crown of the map's own over every trunk, wide enough to meet over the road. Those that this script planted before go first.
-const file = join(folder, "trees.bin"), raw = readFileSync(file), list = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), kept = [], line = ROAD.map(([x, y]) => half(x, y)), off = (q) => min(...line.slice(1).map((b, i) => { const a = line[i], w = [b[0] - a[0], b[1] - a[1]], t = max(0, min(1, ((q[0] - a[0]) * w[0] + (q[1] - a[1]) * w[1]) / (w[0] ** 2 + w[1] ** 2))); return hypot(q[0] - a[0] - w[0] * t, q[1] - a[1] - w[1] * t); }));
-for (let i = 0; i < list.length; i += 3) if (off([list[i], list[i + 1]]) > 30) kept.push(list[i], list[i + 1], list[i + 2]);
-const before = kept.length / 3; for (const t of TREES) kept.push(...half(t.x, t.y).map(Math.round), withShape(Math.round(t.crown * 10), ROUND));
-writeFileSync(file, Buffer.from(Int16Array.from(kept).buffer)); console.log(`${kept.length / 3 - before} crowns, beside ${before.toLocaleString("en")} other trees`);
+writeFileSync(file, Buffer.from(Int16Array.from(planted.flat()).buffer));
+console.log(`${TREES.length} crowns, beside ${others.length.toLocaleString("en")} other trees`);

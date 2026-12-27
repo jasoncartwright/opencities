@@ -12,8 +12,17 @@ import { around } from "./scan-ground.mjs";
 const folder = process.argv[2], only = process.argv[3], read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), { center } = read("place.json");
 const DECK = [35.1, 34.4], BUILDING = "w439002546", NAME = "Dunluce Castle", by = "jasoncartwright", ground = (kind) => kind === 2;
 
+/** Where the bridge's road ends on the castle's rock and on the land, in meters from HOME. */
+const BRIDGE = [[-25.4, 54.5], [-24.4, 41]];
+/** The ground at both ends of the bridge comes up to its road, so nobody steps into a gap. Between them stays open, under the arch. */
+const crossing = ([x, y]) => {
+  const [a, b] = BRIDGE, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], d = (x - a[0]) * u[0] + (y - a[1]) * u[1], off = Math.abs((x - a[0]) * u[1] - (y - a[1]) * u[0]);
+  if (off > 2.1 || d < -2.6 || d > l + 5 || (d > 0.7 && d < l - 0.7)) return null;
+  return (d < 1 ? DECK[0] : DECK[1] + Math.max(0, d - l) * 0.18) - 0.06;
+};
+
 if (only !== "walls") await drawGround(folder, {
-  home: HOME, edge: DUNLUCE_ROCK, at: [-60, 150], cell: 0.85, crags: 0.45, tide: 0.5, tone: [0.92, 0.88, 0.8], most: 7000, keep: ground, id: "dunluce-rock", name: NAME, building: BUILDING,
+  home: HOME, edge: DUNLUCE_ROCK, at: [-60, 150], cell: 0.85, crags: 0.45, tide: 0.5, tone: [0.92, 0.88, 0.8], most: 7000, keep: ground, crossing, id: "dunluce-rock", name: NAME, building: BUILDING,
   notes: "Drawn in code by site/scripts/art/dunluce-castle.mjs from Northern Ireland's laser scan of its coast, with colors from the photo taken with it. How the basalt looks from the side is made up.",
 }, center);
 
@@ -42,7 +51,7 @@ if (only !== "rock") {
     // Along the way over the bridge.
     { line: [[-27.8, 65.7], [-26.7, 54.8]], thick: 0.7, least: 0.5 }, { line: [[-21.3, 61.9], [-23.6, 53.7]], thick: 0.7, least: 0.5 },
     // The outer court on the land.
-    { line: [[-27.3, 41], [-31.4, 33.5], [-43.8, 17.3]], thick: 0.8 }, { line: [[-24.4, 43.7], [-18.8, 0]], thick: 0.8 }, { line: [[-18.8, 0], [-10.6, -24.4]], thick: 0.8, least: 0.5 },
+    { line: [[-27.3, 41], [-31.4, 33.5], [-43.8, 17.3]], thick: 0.8 }, { line: [[-22.6, 41.2], [-22.9, 32], [-18.8, 0]], thick: 0.8 }, { line: [[-18.8, 0], [-10.6, -24.4]], thick: 0.8, least: 0.5 },
     { line: [[-37.5, -8.1], [-29.4, -5.6]], thick: 0.9 }, { line: [[-26.9, -4.4], [-12.5, 0.6], [-8.1, -8.8]], thick: 0.9 },
     { line: [[-10, -3.8], [8.1, 1.9], [13.1, -16.2], [-4.4, -23.1], [-10, -3.8]], thick: 0.9 }, { line: [[-4.4, -9.4], [8.8, -5]], thick: 0.7 },
     { line: [[-59.4, 11.9], [-41.9, -20.6], [-31.9, -37.5]], thick: 0.9, holes: [hole(9, 1.2, 0.8, 2.4), hole(16, 1.2, 0.8, 2.4)] }, { line: [[-59.4, 12.5], [-46.2, 19.4], [-43.8, 16.9], [-46.2, 13.8], [-50.6, 11.2], [-53.1, 14.4]], thick: 0.9, holes: [hole(5, 1, 3.4, 4.8)] }, { line: [[-52.5, 13.8], [-47.5, 4.4]], thick: 0.9 },
@@ -50,7 +59,7 @@ if (only !== "rock") {
   ];
   /** The bridge over the gap: a road between two low walls, on one round arch. */
   const bridge = (g) => {
-    const [a, b] = [[-25.4, 54.5], [-24.4, 41]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], out = [u[1], 0, u[0]], half = 1.65, road = (d) => DECK[0] + ((DECK[1] - DECK[0]) * d) / l, n = 22, wide = 2.6, middle = l * 0.52;
+    const [a, b] = BRIDGE, l = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], out = [u[1], 0, u[0]], half = 1.65, road = (d) => DECK[0] + ((DECK[1] - DECK[0]) * d) / l, n = 22, wide = 2.6, middle = l * 0.52;
     const under = (d) => { const s = Math.abs(d - middle) / wide; return s >= 1 ? bare([a[0] + u[0] * d, a[1] + u[1] * d]) - 2 : road(middle) - 3.6 + Math.sqrt(1 - s * s) * 2.5; }, at = (d, s, h) => to(a[0] + u[0] * d - u[1] * s, a[1] + u[1] * d + u[0] * s, h), c = (d, s, h) => stone([a[0] + u[0] * d + s, a[1] + u[1] * d], h);
     const stops = [...new Set([...Array.from({ length: n + 1 }, (_, i) => (i * l) / n), middle - wide + 0.001, middle + wide - 0.001])].sort((p, q) => p - q), quad = (k, spots, paint) => { const p = spots.map((q) => [at(...q), k, paint ?? c(...q)]); g.tri("stone", p[0], p[1], p[2]); g.tri("stone", p[0], p[2], p[3]); };
     for (let i = 0; i + 1 < stops.length; i++) {

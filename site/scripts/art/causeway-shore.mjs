@@ -11,8 +11,8 @@ const folder = process.argv[2], columns = [GRAND, MIDDLE, LITTLE, GATE], boxes =
 const { center } = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), notes = "Drawn in code by site/scripts/art/causeway-shore.mjs from Northern Ireland's laser scan of its coast, with colors from the photo taken with it.";
 const SHORES = [
   { edge: SHORE, at: [150, 60], cell: 0.8, id: "giants-causeway-shore", name: "Giant's Causeway", building: "w177043247" },
-  { edge: PORT_NOFFER, at: [240, 200], cell: 1.6, most: 4000, id: "port-noffer", name: "Port Noffer", building: "w177043247" },
-  { edge: PORT_GANNY, at: [-250, -150], cell: 1.6, most: 4000, id: "port-ganny", name: "Port Ganny", building: "w177043247" },
+  { edge: PORT_NOFFER, at: [240, 200], cell: 1.6, most: 4000, id: "port-noffer", name: "Giant's Causeway", building: "w177043247" },
+  { edge: PORT_GANNY, at: [-250, -150], cell: 1.6, most: 4000, id: "port-ganny", name: "Giant's Causeway", building: "w177043247" },
 ];
 for (const shore of SHORES) if (!process.argv[3] || shore.id === process.argv[3]) await drawGround(folder, {
   home: HOME, notes, grass: [1.14, 1.02, 0.86], ...shore,

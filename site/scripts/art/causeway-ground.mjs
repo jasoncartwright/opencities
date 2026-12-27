@@ -1,16 +1,16 @@
 // The real ground along the Causeway Coast: its cliffs, bays and headlands.
-// The map has a height every 38 m, which turns a cliff of 100 m into a gentle hill and leaves the land hanging over the sea. Here every square that needs it is cut into smaller ones, 3 m across, from Northern Ireland's laser scans, and comes down to the water at the shore.
+// The map has a height every 38 m, which turns a cliff of 100 m into a gentle hill and leaves the land hanging over the sea. Here every square that needs it is cut into smaller ones, 4 m across, from Northern Ireland's laser scans, and comes down to the water at the shore.
 // Run with: node site/scripts/art/causeway-ground.mjs places/gb/causeway-coast, right after npm run new, and before the models that stand on it. It changes only `hills` in scene.json, and can run again whenever an outline in causeway-patches.mjs changes.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { scannedGround } from "../../../packages/opencities/src/builder/causeway.mjs";
 import { boxOf, inside } from "../../../packages/opencities/src/builder/geo.mjs";
-import { PATCHES } from "./causeway-patches.mjs";
+import { PATCHES, START } from "./causeway-patches.mjs";
 import { landOf } from "./coast-ground.mjs";
 import { apart, around } from "./scan-ground.mjs";
 
 const { abs, ceil, floor, max, min, round, sqrt } = Math, folder = process.argv[2], file = join(folder, "scene.json"), scene = JSON.parse(readFileSync(file, "utf8")), { center, reach } = JSON.parse(readFileSync(join(folder, "place.json"), "utf8"));
-const N = 12, MOST = 3400, ROUGH = 0.55, { half, across, low } = scene.hills, cell = (2 * half) / (across - 1), small = cell / N, map = around(center, center);
+const N = 10, MOST = 2400, ROUGH = 0.55, { half, across, low } = scene.hills, cell = (2 * half) / (across - 1), small = cell / N, map = around(center, center);
 const dLat = (half + 0) / 111320, dLon = dLat / Math.cos((center[0] * Math.PI) / 180);
 const scan = await scannedGround([center[0] - dLat, center[1] - dLon, center[0] + dLat, center[1] + dLon]);
 
@@ -22,6 +22,7 @@ const land = landOf(scene), onLand = (i, j) => land([i * small - half, half - j 
 const plain = (x, y) => { const c = min(across - 1.001, max(0, (x + half) / cell)), r = min(across - 1.001, max(0, (half - y) / cell)), i = floor(c), j = floor(r), u = c - i, v = r - j, k = j * across + i; return u + v <= 1 ? before[k] + (before[k + 1] - before[k]) * u + (before[k + across] - before[k]) * v : before[k + across + 1] + (before[k + across] - before[k + across + 1]) * (1 - u) + (before[k + 1] - before[k + across + 1]) * (1 - v); };
 const scanAt = (x, y) => scan(...map.spot([x, y]));
 
+const start = map.from(START);
 const patches = PATCHES.map(({ home, edge }) => { const [ox, oy] = map.from(home), ring = edge.map(([x, y]) => [x + ox, y + oy]); return { ring, box: boxOf(ring) }; });
 /** How far a spot is inside a model's outline, or -1. */
 const under = ([x, y]) => patches.reduce((m, { ring, box: b }) => (x > b[0] && x < b[2] && y > b[1] && y < b[3] && inside([x, y], ring) ? max(m, apart([x, y], ring)) : m), -1);
@@ -35,7 +36,7 @@ for (const ring of scene.land) for (let a = 0, b = ring.length - 2; a < ring.len
 const toShore = (x, y) => (shores.get(`${floor(x / SIDE)},${floor(y / SIDE)}`) ?? []).reduce((m, [ax, ay, dx, dy]) => { const t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); return min(m, Math.hypot(x - ax - t * dx, y - ay - t * dy)); }, SIDE);
 
 const kept = new Map();
-/** The height of a small corner: the scan's, the sea's, or the map's own. Under a model it is low enough to stay hidden. */
+/** The height of a small corner: the scan's, the sea's, or the map's own. Under a model it is low enough to stay hidden, but not in its outermost meter and a half, where the model still dives into it. */
 function truth(i, j) {
   const key = j * across * N + i;
   if (kept.has(key)) return kept.get(key);
@@ -43,9 +44,10 @@ function truth(i, j) {
   let h = null;
   if (!onLand(i, j)) h = 0;
   else {
-    h = scanAt(x, y);
     const deep = under([x, y]);
-    if (h !== null && deep > 0) { let least = h; for (let a = -3; a <= 3; a += 1.5) for (let b = -3; b <= 3; b += 1.5) least = min(least, scanAt(x + a, y + b) ?? least); h = h + (least - 0.8 - h) * min(1, deep / 3); }
+    // Where the scan met only water under a model, the map's own coarse heights would stand up through it.
+    h = scanAt(x, y) ?? (deep > 0 ? 0 : null);
+    if (h !== null && deep > 1.5) { let least = h; for (let a = -4.5; a <= 4.5; a += 1.5) for (let b = -4.5; b <= 4.5; b += 1.5) least = min(least, scanAt(x + a, y + b) ?? least); const near = max(0, min(1, (9 - Math.hypot(x - start[0], y - start[1])) / 4)), hidden = h + (least - 0.8 - h) * min(1, (deep - 1.5) / 3); h = hidden + (h - 0.3 - hidden) * near; }
     // The map's shore often runs through the middle of a cliff. The ground comes down to it evenly there, or its edge would look like teeth.
     if (h !== null) { const away = toShore(x, y); h = max(0, away < SIDE ? min(h, (away * 4) / (1 - away / SIDE)) : h); }
   }

@@ -32,20 +32,23 @@ export function landOf(scene, [ox, oy] = [0, 0]) {
   return ([x, y]) => { if (!rows.has(y)) rows.set(y, cutsOf(y + oy + 0.01)); let c = 0; for (const v of rows.get(y)) if (v < x + ox) c++; return c % 2 === 1; };
 }
 
-/** `edge` and `at` are in meters east and north of `home`. `at` should lie at sea, because heights count from there. `cell` is how far apart the corners are, and `covered` says how far a spot lies under another model, which hides it. `crags` turns steep ground into bare basalt, which a photo from above only smears, and says how far its columns stand out, in meters. The scan saw the sea itself in a few places, so anything lower than `tide` that isn't land is left out. `tone` brings the red, green and blue of the photo closer to the map's around it, and `grass` does so only where the photo is green. */
-export async function drawGround(folder, { home, edge, at, cell, covered = () => -1, wet = 1.2, tide = 0, tone = [1, 1, 1], grass = [1, 1, 1], crags = 0, keep = () => true, most, ...about }, center) {
-  const map = around(home, center), box = boxOf(edge), half = ceil(max(...box.map(abs))) + 6, points = await coastPoints(home, half), tops = grid(points, half, cell, keep, max, 1), fine = max(0.25, cell / 2), photo = await coastPhoto(home, half, fine), own = colorsAt(ownColors(grid(points, half, fine, () => true, max, 5), photo, { say: console.log }));
+/** `edge` and `at` are in meters east and north of `home`. `at` should lie at sea, because heights count from there. `cell` is how far apart the corners are, and `covered` says how far a spot lies under another model, which hides it. `crags` turns steep ground into bare basalt, which a photo from above only smears, and says how far its columns stand out, in meters. The scan saw the sea itself in a few places, so anything lower than `tide` that isn't land is left out. `tone` brings the red, green and blue of the photo closer to the map's around it, and `grass` does so only where the photo is green. Only bare ground and paving count, because the plane also saw the people on them. `crossing` gives the height of a road that crosses a spot, or null. */
+export async function drawGround(folder, { home, edge, at, cell, covered = () => -1, wet = 1.2, tide = 0, tone = [1, 1, 1], grass = [1, 1, 1], crags = 0, keep = (kind) => kind === 2 || kind === 11, crossing = () => null, most, ...about }, center) {
+  const map = around(home, center), box = boxOf(edge), half = ceil(max(...box.map(abs))) + 6, points = await coastPoints(home, half), tops = grid(points, half, cell, keep, max, 1), hit = grid(points, half, cell, () => true, max, 1), filled = grid(points, half, cell, keep, max, 8), fine = max(0.25, cell / 2), photo = await coastPhoto(home, half, fine), own = colorsAt(ownColors(grid(points, half, fine, () => true, max, 5), photo, { say: console.log }));
   const scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8")), land = map.land(scene.hills), base = land(at), onLand = landOf(scene, map.offset);
   const low = [box[0], box[1]].map((v) => (floor(v / cell) - 1) * cell), wide = ceil((box[2] - low[0]) / cell) + 2, long = ceil((box[3] - low[1]) / cell) + 2, spot = (k) => [low[0] + (k % wide) * cell, low[1] + floor(k / wide) * cell], up = new Float32Array(wide * long).fill(NaN), hidden = new Uint8Array(wide * long);
   for (let k = 0; k < up.length; k++) {
     const q = spot(k); if (!inside(q, edge)) continue;
-    const d = apart(q, edge), under = land(q), over = covered(q), h = tops.at(...q);
+    const d = apart(q, edge), under = land(q), over = covered(q); let h = tops.at(...q);
+    // Where somebody stood in the way, the ground goes on from its neighbors.
+    if (Number.isNaN(h) && !Number.isNaN(hit.at(...q))) h = min(hit.at(...q), filled.at(...q, Infinity));
     // Out at sea there is nothing, and the last rocks go down into the water.
     let v = Number.isNaN(h) || (h < tide && !onLand(q)) ? -0.6 : h;
     if (over > 0 && v > 0.5) v -= min(0.35, over * 0.3);
     if (over > 1.4 && v > 0.5) hidden[k] = 1;
-    // The outermost meters dive under the map's own ground.
-    if (d < 4 && under > 0.2) v = mix(under - 1.2, v, d / 4);
+    // The outermost meters dive under the map's own ground, which is the real one there. Where it isn't, they take a little longer.
+    const dive = under < v - 1 ? 4 : 2.5; if (d < dive && under > 0.2) v = mix(min(under, v) - 1.2, v, max(0, d - cell) / (dive - cell));
+    const road = crossing(q); if (road !== null) v = max(v, road);
     up[k] = v;
   }
   // The water's edge is smooth. Where the map calls a pool between the rocks land, its wet floor shows instead of grass.
