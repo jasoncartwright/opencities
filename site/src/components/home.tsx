@@ -261,6 +261,7 @@ export function Home({ places: all, id, page, building, touring, onGo }: { place
   useEffect(() => { if (!asked.current || load.state !== "ready" || !tour.stops) return; asked.current = false; const next = nextOf(progress.read(), tour.id, tour.stops); if (next) lead(next); }, [load.state, tour, lead]);
   /** What a map tells the page, for as long as it is the one on the screen. */
   const listen = useCallback((node: HTMLElement): Partial<Options> => ({
+    trafficUrl: "/drive/traffic",
     onTileError: (failed) => { if (layer.current?.node === node) setLoad((l) => ({ ...l, tileError: failed })); },
     onEdge: (to) => enter(node, to),
     // A gold pin flies people there, and a checked one opens its page.

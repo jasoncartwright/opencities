@@ -4,6 +4,7 @@ import { worldOf } from "../src/engine/explore/collide.ts";
 import { driveOf } from "../src/engine/explore/drive.ts";
 import { roadsOf } from "../src/engine/explore/roads.ts";
 import { thingsOf } from "../src/engine/explore/things.ts";
+import { KINDS } from "../src/engine/fleet-kinds.ts";
 import { clearAhead, lanesOf, moveCars } from "../src/engine/traffic.ts";
 
 const flat = () => 0, none = roadsOf([]);
@@ -42,6 +43,19 @@ test("nobody ends up inside a car, and a leap goes over it", () => {
   for (const [x, z] of [[0, 0], [1.5, 0.3], [-2, -0.5], [2.4, 0], [0, 1.1]]) { const p = { x, y: 0, z }; assert.ok(things.push(p, 0.35, 1.8)); assert.ok(Math.abs(p.x) >= 2.54 || Math.abs(p.z) >= 1.29, `${p.x} ${p.z}`); }
   assert.equal(things.push({ x: 0, y: 2, z: 0 }, 0.35, 1.8), false);
   assert.equal(things.push({ x: 0, y: 0, z: 2 }, 0.35, 1.8), false);
+});
+test("a bus stops people at its own sides, ends and roof, even on a long step", () => {
+  const things = thingsOf(flat, none), bus = { ...KINDS[5], x: 15, y: 1, z: 0, sin: 1, cos: 0 };
+  things.drive([bus], { x: 0, y: 1, z: 0 });
+  const back = { x: 9, y: 3, z: 0 }, side = { x: 15, y: 1, z: 1.5 };
+  assert.ok(things.push(back, 0.35, 1.8) && things.push(side, 0.35, 1.8));
+  assert.ok(Math.abs(back.x - 8.75) < 1e-6 && Math.abs(side.z - 1.625) < 1e-6);
+  assert.equal(things.push({ x: 15, y: 4.6, z: 0 }, 0.35, 1.8), false);
+  things.drive([{ ...bus, ...KINDS[2] }]);
+  assert.equal(things.push({ x: 15, y: 1, z: 1.3 }, 0.35, 1.8), false);
+  const who = [{ x: 25, y: 1, z: 1.7, r: 0.35 }];
+  assert.equal(clearAhead(who, 15, 1, 0, 1, 0), Infinity);
+  assert.ok(Math.abs(clearAhead(who, 15, 1, 0, 1, 0, bus.long, bus.wide) - 2.55) < 1e-6);
 });
 test("cars brake for someone in their lane, and drive on afterward", () => {
   const car = { points: [], lengths: [400], total: 400, at: 0, speed: 15, now: 15, route: 0 }, rules = { stops: [], round: { value: 0 } }, lanes = lanesOf([car]);

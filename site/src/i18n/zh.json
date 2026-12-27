@@ -390,7 +390,7 @@
   "about.places": "哪些地点适合收录",
   "about.places.text": "世界各地的五千人以上城镇、大学城，以及国家公园或主要保护区公园。",
   "about.review": "谁来审核",
-  "about.review.text": "每份贡献都要通过格式、位置、大小和来源的自动检查，然后由真人在 GitHub 上审核。",
+  "about.review.text": "每份贡献都要通过格式、位置、大小和来源的自动检查。然后由真人在 GitHub 上审核。只涉及一个地点的小改动，通过检查后会立即上线，其中一部分之后由真人查看。",
   "about.builders": "核心团队",
   "about.feedback.text": "有想法，或者有不喜欢的地方？欢迎在 LinkedIn 上告诉我们中的任何一位。",
   "about.licenses": "许可证",

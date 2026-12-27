@@ -1,0 +1,123 @@
+// Merges small changes to one place by itself, once GitHub's checks have passed. People look at some of them afterwards. `docs/reviewing.md` has the rules.
+//   node site/scripts/auto-merge.mjs          says what it would do with every open pull request
+//   node site/scripts/auto-merge.mjs --go     does it. Only the job in .github/workflows/auto-merge.yml runs this
+// It only reads the files of a pull request and never runs any of them.
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { closed } from "./buildings-lane.mjs";
+import { privateIn } from "./findings.mjs";
+import { must, REPO, run } from "./pull-request.mjs";
+
+/** Files with plain data that only one place uses. A place's map, facts and detailed models aren't here: those need a person. */
+const SMALL = /^places\/([a-z]{2}\/[a-z0-9-]+)\/(?:(?:buildings|bridges|businesses)\/[a-z0-9-]+\.json|postboxes\.json|SOURCES\.md|LESSONS\.md)$/;
+const MOST = 40, BYTES = 2_000_000, CHECKS = ["places", "tests", "build"];
+const HOME = /\bprivate(ly owned)? (home|house|residence)\b|\bresidence of\b|\bhome of the [\w' -]+ family\b|\blives (here|in this)\b/i;
+
+/** Why a person has to look at this pull request first, or null when it can go in by itself. `files` have a path, change, mode and text. */
+export function reasonFor({ draft, conflicts, knownAuthor, labels, touched, checks, files }) {
+  if (draft) return "it is a draft";
+  if (!knownAuthor) return "it is the contributor's first one";
+  if (labels.includes("hold")) return "it has the label hold";
+  if (touched) return `${touched} has started on it`;
+  if (!files.length || files.length > MOST) return `it changes ${files.length} files`;
+  const other = files.find((f) => !SMALL.test(f.path));
+  if (other) return `it changes ${other.path}`;
+  if (new Set(files.map((f) => SMALL.exec(f.path)[1])).size > 1) return "it changes more than one place";
+  if (files.some((f) => !["ADDED", "MODIFIED"].includes(f.change) || f.mode !== "100644")) return "it deletes or renames a file, or adds a link or a program";
+  if (files.reduce((n, f) => n + Buffer.byteLength(f.text), 0) > BYTES) return "its files are large";
+  for (const f of files) {
+    const link = closed(f.text)[0];
+    if (link) return `it links to a closed map or site: ${link}`;
+    if (HOME.test(f.text)) return `${f.path} may be about a private home`;
+    if (!f.path.endsWith(".json")) continue;
+    let data;
+    try { data = JSON.parse(f.text); } catch { return `${f.path} can't be read`; }
+    if (privateIn(data).length) return `${f.path} may have a phone number or an email address`;
+  }
+  if (conflicts) return "it doesn't join main cleanly";
+  const missing = CHECKS.find((name) => !checks.some((c) => c.name === name && c.app === "github-actions" && c.result === "SUCCESS"));
+  return missing ? `the check "${missing}" hasn't passed` : null;
+}
+/** Whether a person looks at it after the merge: somebody's first two that go in by themselves, and one in five of the others. */
+export const looksAfter = (number, before) => before < 2 || number % 5 === 0;
+/** Two of the last ten taken back means that something is wrong with the rules, so everything waits for a person. */
+export const stopped = (labels) => labels.slice(0, 10).filter((l) => l.includes("taken-back")).length >= 2;
+
+const names = (list) => (list?.nodes ?? []).map((l) => l.name);
+const FIELDS = `number title isDraft mergeable headRefOid authorAssociation author { login } labels(first: 20) { nodes { name } }
+  comments(last: 50) { nodes { author { login } authorAssociation } } reviews(last: 20) { nodes { author { login } } }
+  files(first: 60) { totalCount nodes { path changeType } }
+  commits(last: 1) { nodes { commit { oid statusCheckRollup { contexts(first: 60) { nodes { ... on CheckRun { name conclusion checkSuite { app { slug } } } } } } } } }`;
+/** Asks GitHub, up to three times, because a big question sometimes fails for a moment. */
+async function ask(inside) {
+  const [owner, name] = REPO.split("/"), question = `query={ repository(owner: "${owner}", name: "${name}") { ${inside} } }`;
+  for (let left = 2; ; left--) {
+    const r = await run("gh", ["api", "graphql", "-f", question]);
+    if (r.ok) return JSON.parse(r.said).data.repository;
+    if (!left) throw new Error(`GitHub didn't answer: ${r.out.split("\n").at(-1)}`);
+    await new Promise((done) => setTimeout(done, 10_000));
+  }
+}
+
+/** Reads them in a folder of its own. A short download into the repository would leave its history cut off there. */
+async function readFiles(pr) {
+  const cwd = mkdtempSync(join(tmpdir(), "auto-merge-"));
+  try {
+    await must("git", ["init", "-q"], { cwd });
+    await must("git", ["fetch", "-q", "--depth=1", "--filter=blob:none", `https://github.com/${REPO}.git`, `refs/pull/${pr.number}/head`], { cwd });
+    if (await must("git", ["rev-parse", "FETCH_HEAD"], { cwd }) !== pr.headRefOid) return [];
+    await must("git", ["remote", "add", "origin", `https://github.com/${REPO}.git`], { cwd });
+    await must("git", ["config", "remote.origin.promisor", "true"], { cwd });
+    const list = pr.files.nodes, said = await must("git", ["ls-tree", "-r", "-z", pr.headRefOid, "--", ...list.map((f) => f.path)], { cwd });
+    const modes = new Map(said.split("\0").filter(Boolean).map((l) => { const [head, path] = l.split("\t"); return [path, head.split(" ")[0]]; }));
+    const files = [];
+    for (const f of list) files.push({ path: f.path, change: f.changeType, mode: modes.get(f.path) ?? "", text: modes.has(f.path) ? await must("git", ["show", `${pr.headRefOid}:${f.path}`], { cwd }) : "" });
+    return files;
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+}
+
+/** Merges exactly the commit that was read, and pushes it. GitHub then closes the pull request as merged by itself. Never forces: when main moved meanwhile, it joins again. */
+export async function joinMain(cwd, number, sha, title) {
+  const git = (...a) => must("git", a, { cwd });
+  await git("fetch", "-q", "origin", `refs/pull/${number}/head`);
+  if (await git("rev-parse", "FETCH_HEAD") !== sha) throw new Error("it has just changed");
+  for (let left = 2; ; left--) {
+    await git("fetch", "-q", "origin", "main");
+    const main = await git("rev-parse", "FETCH_HEAD"), tree = (await git("merge-tree", "--write-tree", main, sha)).split("\n")[0];
+    const commit = await git("-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree", tree, "-p", main, "-p", sha, "-m", `Merge pull request #${number}: ${title}`);
+    const pushed = await run("git", ["push", "-q", "origin", `${commit}:refs/heads/main`], { cwd });
+    if (pushed.ok) return commit;
+    if (!left) throw new Error(pushed.out.split("\n")[0]);
+  }
+}
+
+async function main(go) {
+  const { merged } = await ask(`merged: pullRequests(first: 50, states: MERGED, labels: ["merged-by-itself"], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { author { login } labels(first: 20) { nodes { name } } } }`);
+  if (stopped(merged.nodes.map((p) => names(p.labels)))) return console.log("Stopped: two of the last ten were taken back. A person has to look at the rules first.");
+  const open = [];
+  for (let after = "null"; after;) {
+    const { pullRequests: p } = await ask(`pullRequests(first: 50, after: ${after}, states: OPEN) { nodes { number files(first: 60) { totalCount nodes { path } } } pageInfo { hasNextPage endCursor } }`);
+    open.push(...p.nodes);
+    after = p.pageInfo.hasNextPage ? JSON.stringify(p.pageInfo.endCursor) : null;
+  }
+  // Most need a person because of their files, so GitHub isn't asked anything more about those.
+  for (const { number } of open.filter((p) => p.files?.totalCount && p.files.totalCount <= MOST && p.files.nodes.every((f) => SMALL.test(f.path)))) {
+    const { pullRequest: pr } = await ask(`pullRequest(number: ${number}) { ${FIELDS} }`);
+    if (!pr.author || !pr.files?.totalCount || pr.files.nodes.some((f) => !SMALL.test(f.path))) continue;
+    const { login } = pr.author, commit = pr.commits.nodes[0]?.commit, place = SMALL.exec(pr.files.nodes[0].path)[1];
+    const helper = pr.comments.nodes.find((c) => /^(OWNER|MEMBER|COLLABORATOR)$/.test(c.authorAssociation) && c.author?.login !== login) ?? pr.reviews.nodes.find((r) => r.author?.login !== login);
+    const why = commit?.oid !== pr.headRefOid ? "it has just changed" : pr.mergeable === "UNKNOWN" ? "GitHub hasn't tried to join it with main yet, so the next round decides" : !(await run("git", ["cat-file", "-e", `HEAD:places/${place}/place.json`])).ok ? "its place isn't on the map yet" : reasonFor({
+      draft: pr.isDraft, conflicts: pr.mergeable === "CONFLICTING", knownAuthor: /^(OWNER|MEMBER|COLLABORATOR|CONTRIBUTOR)$/.test(pr.authorAssociation), labels: names(pr.labels), touched: helper?.author?.login,
+      checks: (commit.statusCheckRollup?.contexts.nodes ?? []).filter((c) => c.name).map((c) => ({ name: c.name, result: c.conclusion, app: c.checkSuite?.app?.slug })), files: await readFiles(pr),
+    });
+    if (why) { console.log(`- #${pr.number} waits for a person: ${why}`); continue; }
+    const look = looksAfter(pr.number, merged.nodes.filter((p) => p.author?.login === login).length);
+    if (!go) { console.log(`✓ #${pr.number} would go in by itself${look ? ", and a person looks at it afterwards" : ""}`); continue; }
+    try { await joinMain(process.cwd(), pr.number, pr.headRefOid, pr.title); } catch (e) { console.log(`✗ #${pr.number} not merged: ${e.message.split("\n").at(-1)}`); process.exitCode = 1; continue; }
+    console.log(`✓ #${pr.number} merged${look ? ", and a person looks at it afterwards" : ""}`);
+    await must("gh", ["pr", "edit", String(pr.number), "-R", REPO, "--add-label", ["merged-by-itself", ...(look ? ["look-after-merge"] : [])].join(",")]);
+  }
+}
+if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main(process.argv.includes("--go"));

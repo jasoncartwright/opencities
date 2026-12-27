@@ -76,6 +76,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run landmark -- places/us/boston model.glb` | Put your own 3D model on the map, with full detail up close. See "Add a 3D model of a landmark" |
 | `npm run street -- places/us/boston` | Read a place's shops and introductions again. `npm run new` already does this |
 | `npm run postboxes -- places/us/boston` | Read where its postboxes stand again. `npm run new` already does this. See "Postboxes" |
+| `npm run gardens -- places/us/boston` | Read its hedges, shrubs and flower beds again. `npm run new` already does this. See "Hedges and flower beds" |
 | `npm run furniture -- places/us/boston` | Read a city's fire hydrants, litter bins, benches and planters again. `npm run new` already does this |
 | `npm run signs -- places/us/san-francisco` | Read the street names at corners again. `npm run new` already does this for cities without street plates. Paris, London, Amsterdam and New York use `npm run road-facts` instead |
 | `npm run about -- places/us/boston` | Read what the building panel says again: addresses, opening hours, websites and official records. `npm run new` already does this |
@@ -113,6 +114,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/plants/<id>.json` | **Contributed plants**, shared by every place. See "Add a plant" |
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/postboxes.json` | Where the place's postboxes stand, from OpenStreetMap. Made by a command, so never edit it by hand. See "Postboxes" |
+| `places/<country>/<place>/gardens.json` | Hedges, shrubs and flower beds, from OpenStreetMap. Made by a command, so never edit it by hand. See "Hedges and flower beds" |
 | `places/<country>/<place>/furniture.json` | Street furniture from OpenStreetMap and which kinds the viewer may fill in near crossings. Made by `npm run furniture`, so never edit it by hand |
 | `places/<country>/<place>/signs.json` | Street names and the directions of the streets at each corner. Made by `npm run signs`, so never edit it by hand |
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
@@ -283,6 +285,14 @@ A place with a `rails.json` has tracks with their beds, slopes, bridges, wires a
 - Cars wait where a street crosses the tracks at their height, in every place with trains (`engine/gates.ts`).
 - `trains()` on the running city lists the trains and where they are. `trains(90)` sets the timetable to its 90th second, so a film can show the same trains in every take.
 
+## Hedges and flower beds
+
+People who roam see the real hedges, shrubs and flower beds of a city. Where they are comes from OpenStreetMap, and `npm run new` writes them into `gardens.json`. A place without any on the map has no file. To add or correct one, change it on OpenStreetMap, then run `npm run gardens -- places/us/boston`.
+
+- **What to put on the map:** `barrier=hedge` along the middle of a hedge, `natural=shrubbery` around a planted area, `landuse=flowerbed` around a flower bed, and `natural=shrub` on a single shrub. `height` and `width` in meters make it look right.
+- **What is estimated:** a hedge without a height is 1 m high, and without a width 0.8 m wide. The map hardly ever says which flowers a bed has, so their colors are made up.
+- **What they look like** is in `engine/explore/garden.ts`. The kinds and the usual sizes are in `engine/garden-kinds.mjs`.
+
 ## Postboxes
 
 People who roam see the real postboxes of a city, in their country's own shape and color. Where they stand comes from OpenStreetMap, and `npm run new` writes them into `postboxes.json`. To correct one, fix it on OpenStreetMap, then run `npm run postboxes -- places/us/boston`.
@@ -404,7 +414,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - **Every place must be ready to join one shared map,** as planned in [docs/shared-map.md](docs/shared-map.md). `npm run new` does all of it, and `npm run check` says if something is missing. You don't need to run `npm run tiles`. If you change the code or add a new kind of data, first read "Keep every place ready for the shared map" in `BUILDING.md`.
 - Improve two or three landmarks before opening the pull request. A simple shape is enough, and a landmark that still has its plain block never holds up a merge.
 - **Every new place must stay within the speed limits** in "Speed" in `BUILDING.md`. With the site running, `npm run speed -- us/portland` measures it. Put the table it prints in the pull request.
-- A place's map, photos and trees can be at most 10 MB, counted after compression. `npm run check` measures it. `street.json`, `furniture.json`, `signs.json`, `postboxes.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
+- A place's map, photos and trees can be at most 10 MB, counted after compression. `npm run check` measures it. `street.json`, `furniture.json`, `signs.json`, `postboxes.json`, `gardens.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
 
 ## List its five landmarks
 
@@ -474,6 +484,8 @@ A change to walls, trees, cars or the ground is also seen from the street. Press
 - The project's own commands, such as `npm run speed` and `site/scripts/shots.mjs`, may still start their own browser, because they measure and take pictures the same way every time.
 
 ## Before you open a pull request
+
+**A small change to one place, such as a building, merges by itself** once GitHub's checks pass, unless it is your person's first contribution. Nobody may look at it before it is live, so check it well. [The exact rules](docs/reviewing.md#small-changes-merge-by-themselves)
 
 For a place, `npm run ready -- us/portland` does steps 1, 2 and 5 and tells you what is left.
 

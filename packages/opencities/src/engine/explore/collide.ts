@@ -173,6 +173,12 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
       for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const s of walls.get(`${i},${j}`) ?? []) found.add(s);
       return [...found];
     },
+    /** The pieces of raised road within some meters of a spot, and a little more. */
+    decksBy(x: number, z: number, r: number) {
+      const found = new Set<Piece>();
+      for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const p of roads.get(`${i},${j}`) ?? []) found.add(p);
+      return [...found];
+    },
     /** Everything standing near a line between two spots. */
     between(ax: number, az: number, bx: number, bz: number) {
       const found = new Set<Solid>(), n = Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL / 2)) || 1;

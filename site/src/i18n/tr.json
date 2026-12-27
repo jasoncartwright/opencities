@@ -390,7 +390,7 @@
   "about.places": "Buraya hangi yerler uygun",
   "about.places.text": "Dünyanın herhangi bir yerinde nüfusu 5.000 ve üzeri yerleşimler, üniversite kentleri, millî parklar ve büyük koruma alanları.",
   "about.review": "Çalışmaları kim kontrol ediyor",
-  "about.review.text": "Her katkı biçim, konum, boyut ve kaynak için otomatik kontrollerden geçer. Ardından bir kişi onu GitHub'da inceler.",
+  "about.review.text": "Her katkı biçim, konum, boyut ve kaynak için otomatik kontrollerden geçer. Ardından bir kişi onu GitHub'da inceler. Tek bir yerdeki küçük değişiklikler kontrollerden geçer geçmez yayımlanır, bazılarına insanlar sonradan bakar.",
   "about.builders": "Çekirdek ekip",
   "about.feedback.text": "Bir fikrin mi var ya da beğenmediğin bir şey mi? LinkedIn'de herhangi birimizle paylaş.",
   "about.licenses": "Lisanslar",

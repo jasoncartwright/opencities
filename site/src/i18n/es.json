@@ -390,7 +390,7 @@
   "about.places": "Qué lugares tienen cabida",
   "about.places.text": "Localidades de 5000 habitantes o más, ciudades universitarias y parques nacionales o grandes parques protegidos, en cualquier lugar del mundo.",
   "about.review": "Quién revisa el trabajo",
-  "about.review.text": "Cada contribución pasa controles automáticos de formato, posición, tamaño y fuentes. Después, una persona la revisa en GitHub.",
+  "about.review.text": "Cada contribución pasa controles automáticos de formato, posición, tamaño y fuentes. Después, una persona la revisa en GitHub. Los cambios pequeños en un solo lugar se publican en cuanto los pasan, y más tarde revisamos algunos.",
   "about.builders": "El equipo principal",
   "about.feedback.text": "¿Tienes una idea, o algo no te gusta? Cuéntaselo a cualquiera de nosotros en LinkedIn.",
   "about.licenses": "Licencias",

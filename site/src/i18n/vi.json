@@ -390,7 +390,7 @@
   "about.places": "Những nơi nào phù hợp",
   "about.places.text": "Các đô thị từ 5.000 dân trở lên, thành phố đại học, vườn quốc gia hoặc khu bảo tồn lớn, ở bất cứ đâu trên thế giới.",
   "about.review": "Ai kiểm tra",
-  "about.review.text": "Mọi đóng góp đều qua kiểm tra tự động về định dạng, vị trí, kích thước và nguồn. Sau đó một người xem xét trên GitHub.",
+  "about.review.text": "Mọi đóng góp đều qua kiểm tra tự động về định dạng, vị trí, kích thước và nguồn. Sau đó một người xem xét trên GitHub. Những thay đổi nhỏ ở một địa điểm sẽ lên trang ngay khi vượt qua kiểm tra, và một số được người xem lại sau.",
   "about.builders": "Nhóm nòng cốt",
   "about.feedback.text": "Bạn có ý tưởng, hoặc có điều gì chưa thích? Hãy chia sẻ với bất kỳ ai trong chúng tôi trên LinkedIn.",
   "about.licenses": "Giấy phép",

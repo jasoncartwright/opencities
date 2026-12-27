@@ -215,6 +215,27 @@ Review several places from one contributor together, and put them live at once. 
 5. **Push them together,** so the site deploys once: `git fetch origin main`, merge it in if it moved and repeat the checks it touches, then `git push origin HEAD:main`, never with force
 6. **Afterwards,** see that the checks on `main` pass and that each place opens on the live site. Then thank everyone with `npm run thank -- 56 59 63`, and remove the worktree
 
+## Small changes merge by themselves
+
+William decided this on December 27, 2026: single buildings, and small features that touch only one place, go live as soon as GitHub's checks pass. People look at some of them afterwards. A job on GitHub looks every 20 minutes, while the repository variable `AUTO_MERGE` is `on`.
+
+**It goes in by itself** when all of this is true:
+
+- It changes only files in `buildings/`, `bridges/` and `businesses/`, `postboxes.json`, `SOURCES.md` or `LESSONS.md`, at most 40, in one place that is already live
+- All three checks passed on its newest version, and it joins `main` cleanly
+- The contributor has something merged already, and it isn't a draft
+- Nothing in it links to a closed map or site, has a phone number or an email address, or says that it is a private home
+- No reviewer has commented on it
+
+**Everything else waits for a person as before:** new places, detailed 3D models, a place's map and facts, and all code. To hold one back, comment on it or add the label `hold`.
+
+**Afterwards:**
+
+- **Look at the ones labeled `look-after-merge`:** each contributor's first two, and one in five of the others. Two pictures and the sources are enough. Then take the label off
+- **When something is wrong,** revert the merge on `main`, add the label `taken-back`, and tell the contributor kindly what to change
+- **Two taken back among the last ten** stop the job, until somebody has improved the rules
+- **Thank everyone** with `npm run thank -- NUMBER`, as after every merge
+
 ## The fast lane for buildings
 
 A pull request that only adds or changes files in `buildings/` can't break the site, so it skips most of the checks. Do all the waiting ones together, in a minute or two:

@@ -400,7 +400,7 @@
   "about.places": "Jakie miejsca tu pasują",
   "about.places.text": "Miejscowości od 5000 mieszkańców, miasta akademickie oraz parki narodowe i inne duże parki chronione, w dowolnym miejscu na świecie.",
   "about.review": "Kto sprawdza zmiany",
-  "about.review.text": "Każda zmiana przechodzi automatyczną kontrolę formatu, położenia, rozmiaru i źródeł. Potem człowiek ocenia ją na GitHubie.",
+  "about.review.text": "Każda zmiana przechodzi automatyczną kontrolę formatu, położenia, rozmiaru i źródeł. Potem człowiek ocenia ją na GitHubie. Małe zmiany w jednym miejscu trafiają na stronę zaraz po przejściu kontroli, a część z nich ludzie oglądają później.",
   "about.builders": "Główny zespół",
   "about.feedback.text": "Masz pomysł albo coś Ci się nie podoba? Napisz do kogokolwiek z nas na LinkedIn.",
   "about.licenses": "Licencje",

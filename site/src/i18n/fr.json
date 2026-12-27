@@ -390,7 +390,7 @@
   "about.places": "Quels lieux ont leur place ici",
   "about.places.text": "Les communes de 5 000 habitants ou plus, les villes universitaires et les parcs nationaux ou grands parcs protégés, partout dans le monde.",
   "about.review": "Qui vérifie le travail",
-  "about.review.text": "Chaque contribution passe des contrôles automatiques de format, de position, de taille et de sources. Puis une personne la relit sur GitHub.",
+  "about.review.text": "Chaque contribution passe des contrôles automatiques de format, de position, de taille et de sources. Puis une personne la relit sur GitHub. Les petits changements dans un seul lieu sont mis en ligne dès qu'ils les passent, et nous en relisons certains ensuite.",
   "about.builders": "L'équipe principale",
   "about.feedback.text": "Une idée, ou quelque chose qui ne vous plaît pas ? Parlez-en à l'un de nous sur LinkedIn.",
   "about.licenses": "Licences",

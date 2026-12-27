@@ -189,9 +189,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Rain on the streets
+## Jetpack City (github.com/dannomayernotabot/jetpack-city)
 
-The way to tell ground that holds water from ground that sheds it, and the rings of the drops, are adapted from [Jetpack City](https://github.com/dannomayernotabot/jetpack-city), `src/scene/ground.ts`.
+**Mix of vehicles:** how often each kind drives in a country follows its table. The vehicles themselves are OpenCities' own.
+
+**Rain on the streets:** the way to tell ground that holds water from ground that sheds it, and the rings of the drops, are adapted from its `src/scene/ground.ts`.
 
 MIT License
 
