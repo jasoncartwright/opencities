@@ -15,6 +15,8 @@ import { PHOTO_BANDS } from "../../packages/opencities/src/engine/scenery-format
 import { shareDecks } from "./shared-decks.mjs";
 import { prepareScenery } from "./scenery.mjs";
 import { sendMaps } from "./maps.mjs";
+import { joined } from "./joined.mjs";
+import { sendCities } from "./cities.mjs";
 
 const site = join(dirname(fileURLToPath(import.meta.url)), ".."), root = join(site, ".."), from = join(root, "places");
 const preview = process.argv.includes("--bay"), example = join(root, "examples/bay");
@@ -55,10 +57,10 @@ if (preview) for (const file of [join(example, "index.html"), join(example, "tri
 rmSync(preview ? output : to, { recursive: true, force: true });
 mkdirSync(to, { recursive: true });
 // The viewer's own code divides a map into squares, so the site and the viewer always agree.
-const { outputFiles: [engine] } = await build({ stdin: { contents: 'export { cut } from "./squares.ts"; export { smallOnes } from "./heavy.ts"; export { pack, packRows } from "./pack.ts"; export { applyEdits, howKnown, flatten } from "./data.ts"; export { STYLES } from "./styles.ts"; export { sizeOf } from "../weight.mjs"; export { shopList } from "../../../../site/src/lib/find.ts";', resolveDir: join(site, "../packages/opencities/src/engine"), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false });
-const { cut, smallOnes, pack, packRows, applyEdits, howKnown, flatten, STYLES, sizeOf, shopList } = await import(`data:text/javascript;base64,${Buffer.from(engine.contents).toString("base64")}`);
+const { outputFiles: [engine] } = await build({ stdin: { contents: 'export { cut } from "./squares.ts"; export { smallOnes } from "./heavy.ts"; export { pack, packRows } from "./pack.ts"; export { applyEdits, howKnown, flatten } from "./data.ts"; export { STYLES } from "./styles.ts"; export { sizeOf } from "../weight.mjs"; export { planLights } from "./open-plan.ts"; export { shopList } from "../../../../site/src/lib/find.ts";', resolveDir: join(site, "../packages/opencities/src/engine"), loader: "ts" }, bundle: true, format: "esm", platform: "node", write: false });
+const { cut, smallOnes, pack, packRows, applyEdits, howKnown, flatten, STYLES, sizeOf, shopList, planLights } = await import(`data:text/javascript;base64,${Buffer.from(engine.contents).toString("base64")}`);
 const integrity = (data) => `sha256-${createHash("sha256").update(data).digest("base64")}`;
-const list = [], credits = {}, works = {}, sizes = {}, stops = {};
+const list = [], credits = {}, works = {}, sizes = {}, stops = {}, came = joined(root), known = [];
 // GitHub usernames ignore capitals, so the same person always lands on one line.
 const credit = (user, place, kind) => { const u = (credits[user.toLowerCase()] ??= { user, places: {} }), p = (u.places[place] ??= {}); p[kind] = (p[kind] ?? 0) + 1; return p; };
 /** Every contributed building and where its map is. A building on two maps, such as a bridge tower, looks the same on both. */
@@ -134,6 +136,9 @@ for (const [id, folder] of source) {
   if (place.photos) await Promise.all(["near", "mid", "far"].map((n) => sharp(join(folder, `${n}-small.webp`)).resize(512).webp({ quality: 60 }).toFile(join(target, `${n}-first.webp`))));
   // The map needs only the names and heights of a park's sights.
   if (existsSync(join(folder, "sights.json"))) writeFileSync(join(target, "sights.json"), JSON.stringify({ sights: Object.fromEntries(Object.entries(json(join(folder, "sights.json")).sights).map(([k, { kind, name, at, height, elevation, names }]) => [k, { kind, name, at, height, elevation, names }])) }));
+  // Which shops light the streets after dark, and when. Only the hours and a spot on the wall, so it is a small part of street.json.
+  const street = existsSync(join(folder, "street.json")) ? json(join(folder, "street.json")) : null, lights = street && planLights(drawn, street, place.center);
+  if (lights) writeFileSync(join(target, "hours.json"), JSON.stringify(lights));
   // On the site, trees and photos still load whole. By tiles, Philadelphia lost its distant woods and sharp ground.
   const scenery = preview ? await prepareScenery(target, existsSync(join(folder, "trees.bin")) ? readFileSync(join(folder, "trees.bin")) : null,
     place.photos ? PHOTO_BANDS.map((n) => join(folder, `${n}.webp`)) : null) : undefined;
@@ -142,7 +147,7 @@ for (const [id, folder] of source) {
   // Only what the search needs: roaming still reads the whole street.json.
   if (existsSync(join(folder, "street.json"))) writeFileSync(join(target, "shops.json"), JSON.stringify(shopList(json(join(folder, "street.json")).shops)));
   if (landmarks && !isLink(id)) stops[id] = landmarks;
-  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "christmas.json")) && { merry: true }), landmarks, squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }) }));
+  writeFileSync(join(target, "place.json"), JSON.stringify({ ...place, private: undefined, ...(existsSync(join(folder, "christmas.json")) && { merry: true }), ...(existsSync(join(folder, "interiors")) && { interiors: read("interiors").map(({ id, name, door, reach }) => ({ id, name, door, reach })) }), landmarks, squares, ...(existsSync(join(folder, "rails.json")) && { rails: true }), ...(existsSync(join(folder, "postboxes.json")) && { postboxes: true }), ...(lights && { clock: lights.zone }) }));
   // The building panel downloads one small piece of what is known, and never the whole file.
   mkdirSync(join(target, "about"), { recursive: true });
   piecesOf(folder).forEach((p, i) => writeFileSync(join(target, "about", `${i}.json`), JSON.stringify(p)));
@@ -160,14 +165,17 @@ for (const [id, folder] of source) {
     // The building they shaped in the most detail is named on their certificate.
     if (kind === "buildings" && sections > (p.best?.sections ?? 0)) p.best = { id: x.id, name: x.name, sections };
   }
+  for (const x of read("interiors")) credit(x.by, place.id, "buildings");
   // A landmark's 3D model counts as a building someone shaped. The most detailed one is named on their certificate.
   for (const m of read("models")) { const p = credit(m.by, place.id, "buildings"), sections = m.faces.reduce((n, f) => n + f.length, 0); if (sections > (p.best?.sections ?? 0)) p.best = { id: m.building, name: m.name, sections }; }
-  list.push({ id: place.id, name: place.name, region: place.region, country: place.country, names: place.names, kind: place.kind, picture: existsSync(join(folder, "preview-small.webp")), center: place.center, added: place.added, buildings: place.counts?.drawn ?? null, edits: own + edits.businesses.length });
+  known.push({ id: place.id, name: place.name, center: place.center, wikidata: place.wikidata, walk: place.walk });
+  list.push({ id: place.id, name: place.name, region: place.region, country: place.country, names: place.names, kind: place.kind, picture: existsSync(join(folder, "preview-small.webp")), center: place.center, added: place.added, joined: came[place.id], blossoms: place.blossoms, buildings: place.counts?.drawn ?? null, edits: own + edits.businesses.length });
 }
 const first = ["us/new-york", "us/chicago", "us/san-francisco", "us/washington", "us/scottsdale"], rank = (p) => { const i = first.indexOf(p.id); return i < 0 ? 99 : i; };
 if (!preview) {
   list.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
   writeFileSync(join(to, "index.json"), JSON.stringify(list));
+  sendCities(join(site, "assets/cities"), join(to, "cities"), known);
   // Where every map is and how far it reaches, so roaming can go on into the next one.
   writeFileSync(join(to, "regions.json"), JSON.stringify(areas));
   // Each map also knows the ones right next to it, so the view goes on into them.

@@ -60,6 +60,12 @@
     ],
     "facing": 270
   },
+  "blossoms": {
+    "from": "03-22",
+    "to": "04-14",
+    "source": "https://www.nps.gov/orgs/1207/cherry-blossoms-announcement-march-2026.htm",
+    "checked": "2026-12-26"
+  },
   "heights": "Measured by the 2024 laser scan where possible, otherwise from OpenStreetMap or estimated",
   "counts": {
     "drawn": 9620,
@@ -90,6 +96,18 @@
       "license": "Public domain",
       "url": "https://naip-usdaonline.hub.arcgis.com/",
       "used": "Aerial photos"
+    },
+    {
+      "name": "DC Urban Forestry, Street Trees",
+      "license": "CC BY 4.0",
+      "url": "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Urban_Tree_Canopy/MapServer/23",
+      "used": "Positions, heights and species of street trees"
+    },
+    {
+      "name": "National Park Service, Cherry Trees, National Mall and Memorial Parks",
+      "license": "Public domain",
+      "url": "https://irma.nps.gov/DataStore/Reference/Profile/2308309",
+      "used": "Positions, heights and kinds of the cherry trees in the parks"
     }
   ]
 }

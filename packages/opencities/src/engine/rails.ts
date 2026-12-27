@@ -1,18 +1,21 @@
 import * as THREE from "three";
 import type { Ground } from "./hills.ts";
 import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wireVertex } from "./rail-shaders.ts";
+import { type Crossing, gatesOf } from "./gates.ts";
 import { timeline, type Way } from "./timetable.ts";
 
 /** One car of a train. `long` is its length in meters. `paint` is the color of its sides, of the band over its windows, of its lowest part and of its roof. Its `doors` can have a color of their own, and a line of the color `low` can run along its bottom. The front of a car with a `nose` narrows over that many meters, and can have a color of its own, `front`. */
 export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon" };
 /** The railways of a place, in `rails.json`. Lines are [east, north, up] for each point, in decimeters from the place's center and its zero height, each written as the change from the point before. */
 export type Rails = {
+  /** The command that made the file, which may write it again. One that a script of its own made has none. */
+  made?: string;
   /** Seconds after which the timetable repeats. */
   period: number;
   cars: Record<string, Coach>;
   /** The cars of each train from front to back. One written with a minus runs backward. */
   trains: Record<string, { cars: string[]; speed: number }>;
-  /** Tracks: 0 for a main one, 1 for the others, 2 for one on a bridge, then its line. */
+  /** Tracks, each with what kind it is before its line: 0 for one with wires, 1 for one without. On a bridge they are 2 and 3, and 4 and 5 where no posts may stand under it, such as over a street. */
   tracks: number[][];
   platforms: number[][];
   /** Flat roofs over platforms. */
@@ -38,17 +41,19 @@ export function lineOf(line: number[], from = 0): Point[] {
 
 /** Triangles collected for one square of the map. */
 class Corners {
-  position: number[] = []; normal: number[] = []; about: number[] = [];
-  add(p: Point, n: [number, number, number], u: number, v: number, kind: number) { this.position.push(p.x, p.y, p.z); this.normal.push(...n); this.about.push(u, v, kind); }
+  position: number[] = []; normal: number[] = []; about: number[] = []; index: number[] = [];
+  private corner(p: Point, n: [number, number, number], u: number, v: number, kind: number) { this.position.push(p.x, p.y, p.z); this.normal.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0); return this.about.push(u, v, kind) / 3 - 1; }
+  add(p: Point, n: [number, number, number], u: number, v: number, kind: number) { this.index.push(this.corner(p, n, u, v, kind)); }
   quad(a: Point, b: Point, c: Point, d: Point, n: [number, number, number], u: [number, number, number, number], v: [number, number, number, number], kind: number) {
-    const q = [a, b, c, d];
-    for (const i of [0, 1, 2, 0, 2, 3]) this.add(q[i], n, u[i], v[i], kind);
+    const [i, j, k, l] = [a, b, c, d].map((p, q) => this.corner(p, n, u[q], v[q], kind));
+    this.index.push(i, j, k, i, k, l);
   }
   done() {
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.position, 3));
-    g.setAttribute("normal", new THREE.Float32BufferAttribute(this.normal, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(this.normal), 4, true));
     g.setAttribute("aAbout", new THREE.Float32BufferAttribute(this.about, 3));
+    g.setIndex(this.index);
     g.computeBoundingSphere();
     return g;
   }
@@ -106,7 +111,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   let count = 0;
   for (const track of data.tracks) {
     if (++count % 60 === 0) await rest();
-    const line = lineOf(track, 1), bridge = track[0] === 2;
+    const line = lineOf(track, 1), bridge = track[0] > 1, posted = track[0] < 4;
     let gone = 0, post = 9;
     const sides = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / l, (b.x - a.x) / l]; });
     const beside = (i: number, off: number, down: number): Point => ({ x: line[i].x + sides[i][0] * off, y: line[i].y - down, z: line[i].z + sides[i][1] * off });
@@ -130,9 +135,9 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
       }
       if (bridge) {
         bed.quad(beside(i, -2.3, 1.5), beside(i, 2.3, 1.5), beside(i + 1, 2.3, 1.5), beside(i + 1, -2.3, 1.5), [0, -1, 0], [0, 0, 0, 0], v, STEEL);
-        for (; post < gone + long; post += 18) { const t = (post - gone) / long, p = { x: line[i].x + (line[i + 1].x - line[i].x) * t, y: line[i].y + (line[i + 1].y - line[i].y) * t, z: line[i].z + (line[i + 1].z - line[i].z) * t }, low = ground(p.x, p.z); if (p.y - low > 6.5 || (p.y - low > 3 && line.length > 2)) box(bed, p, sides[i][1], -sides[i][0], 0.8, 2, low - 1, p.y - 1.5, STONE); }
+        if (posted) for (; post < gone + long; post += 18) { const t = (post - gone) / long, p = { x: line[i].x + (line[i + 1].x - line[i].x) * t, y: line[i].y + (line[i + 1].y - line[i].y) * t, z: line[i].z + (line[i + 1].z - line[i].z) * t }, low = ground(p.x, p.z); if (p.y - low > 6.5 || (p.y - low > 3 && line.length > 2)) box(bed, p, sides[i][1], -sides[i][0], 0.8, 2, low - 1, p.y - 1.5, STONE); }
       }
-      if (track[0] !== 1) wires.push(line[i].x, line[i].y + 5.7, line[i].z, line[i + 1].x, line[i + 1].y + 5.7, line[i + 1].z);
+      if (![1, 3, 5].includes(track[0])) wires.push(line[i].x, line[i].y + 5.7, line[i].z, line[i + 1].x, line[i + 1].y + 5.7, line[i + 1].z);
       gone += long;
     }
   }
@@ -169,7 +174,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   for (const { bed, over } of squares.values()) {
     for (const [c, paint, order] of [[bed, bedPaint, 7], [over, overPaint, 8]] as const) { const g = c.done(), mesh = new THREE.Mesh(g, paint); mesh.renderOrder = order; disposable.push(g); group.add(mesh); }
     // The numbers are on the graphics card now, so the lists can go.
-    for (const c of [bed, over]) c.position = c.normal = c.about = [];
+    for (const c of [bed, over]) c.position = c.normal = c.about = c.index = [];
     await rest();
   }
   squares.clear();
@@ -194,13 +199,13 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
 
   // Trains. All cars of one kind are drawn together.
   const ways = data.routes.map((r) => { const line = lineOf(r.line), at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i].x - line[i - 1].x, line[i].z - line[i - 1].z)); return { ...r, line, at, scale: at[at.length - 1] / r.long }; });
-  type Running = { way: (typeof ways)[number]; cars: { kind: string; behind: number; long: number; back: boolean }[]; time: ReturnType<typeof timeline>; start: number; round: number };
+  type Running = { index: number; way: (typeof ways)[number]; cars: { kind: string; behind: number; long: number; back: boolean }[]; time: ReturnType<typeof timeline>; start: number; round: number };
   const running: Running[] = [], many: Record<string, number> = {};
   for (const [route, name, start] of data.trips) {
     let behind = 0;
     const cars = data.trains[name].cars.map((c) => { const back = c.startsWith("-"), kind = back ? c.slice(1) : c, long = data.cars[kind].long, middle = behind + long / 2; behind += long + GAP; return { kind, behind: middle, long, back }; });
     const time = timeline(data.routes[route], behind, data.trains[name].speed), rounds = Math.ceil(time.total / data.period);
-    for (let k = 0; k < rounds; k++) { running.push({ way: ways[route], cars, time, start: start + k * data.period, round: rounds * data.period }); for (const c of cars) many[c.kind] = (many[c.kind] ?? 0) + 1; }
+    for (let k = 0; k < rounds; k++) { running.push({ index: route, way: ways[route], cars, time, start: start + k * data.period, round: rounds * data.period }); for (const c of cars) many[c.kind] = (many[c.kind] ?? 0) + 1; }
   }
   const meshes: Record<string, THREE.InstancedMesh> = {}, LOOKS = { coach: 0, loco: 1, wagon: 2 };
   for (const [kind, n] of Object.entries(many)) {
@@ -219,14 +224,18 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
   };
   const fore = new THREE.Vector3(), aft = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), z = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), matrix = new THREE.Matrix4(), none = new THREE.Matrix4().makeScale(0, 0, 0);
-  let clock = 0;
+  let clock = 0, crossings: Crossing[] = [];
+  /** The stretch of each way that trains take up now, with the 90 m in front of them, in meters along its line. */
+  const busy: [from: number, to: number][][] = ways.map(() => []);
   /** Where the trains are, by their names, with their middle cars' spots. */
   const seen: { name: string; x: number; y: number; z: number; heading: number }[] = [];
   const place = () => {
     const next: Record<string, number> = {};
     seen.length = 0;
+    for (const b of busy) b.length = 0;
     for (const r of running) {
       const t = (((clock - r.start) % r.round) + r.round) % r.round, away = t > r.time.total, front = away ? 0 : r.time.at(t);
+      if (!away) { const last = r.cars[r.cars.length - 1]; busy[r.index].push([(front - last.behind - last.long / 2 - 4) * r.way.scale, (front + 90) * r.way.scale]); }
       r.cars.forEach((car, i) => {
         const mesh = meshes[car.kind], n = (next[car.kind] = (next[car.kind] ?? -1) + 1), s = front - car.behind, reach = car.long * 0.34;
         if (away || s - car.long / 2 < -0.7 || s + car.long / 2 > r.way.long + 0.7 || r.way.hidden.some(([a, b]) => s - car.long / 2 > a + 4 && s + car.long / 2 < b - 4)) { mesh.setMatrixAt(n, none); return; }
@@ -240,12 +249,15 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         if (i === r.cars.length >> 1) seen.push({ name: r.way.name, x: fore.x, y: fore.y, z: fore.z, heading: Math.atan2(z.x, -z.z) });
       });
     }
+    for (const c of crossings) c.shut = c.trains.some(([way, at]) => busy[way].some(([from, to]) => at > from && at < to));
     for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
   };
   place();
   return {
     group,
     trains: seen,
+    /** Finds where streets cross the tracks. The answer says for each street where its cars wait, and changes as trains pass. Null when none does. */
+    cross(streets: { points: THREE.Vector2[]; heights?: number[] }[]) { const found = gatesOf(streets, ways, ground); crossings = found.crossings; place(); return crossings.length ? found.gates : null; },
     /** Moves every train on. */
     update(dt: number) { if (dt) { clock += dt; place(); } },
     /** Seconds since the timetable began. Films set it, so each take shows the same trains. */

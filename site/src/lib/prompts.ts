@@ -18,4 +18,4 @@ export function contributePrompt(text: Text, { place, missing, subject, building
 }
 
 /** One short message that puts a city into someone's own project. The README holds the details. */
-export const usePrompt = (text: Text, place: { name: string; english?: string }) => end(text, [text.t("prompt.use", { place: place.english ?? place.name }), text.t("prompt.learn", { repo: REPO }), text.t("prompt.look")].join("\n\n"));
+export const usePrompt = (text: Text, place: { name: string; english?: string }) => end(text, [text.t("prompt.use", { place: place.english ?? place.name }), text.t("prompt.learn", { repo: REPO }), "npm install opencities", text.t("prompt.look")].join("\n\n"));

@@ -1,4 +1,5 @@
 import type { Vector2 } from "three";
+import type { Gate } from "./gates.ts";
 
 export type Road = [width: number, ...line: number[]];
 /** A place a car stops when the light is red: how far along its route, for cars going forward (1) or back (-1). */
@@ -88,11 +89,11 @@ export function lanesOf(cars: Car[]) {
   for (const l of lanes.values()) l.sort((a, b) => a.at * Math.sign(a.speed) - b.at * Math.sign(b.speed));
   return [...lanes.values()];
 }
-/** Moves every car. With rules, they stop at red lights and behind each other. */
-export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][]) {
-  if (!rules) for (const c of cars) c.now = Math.min(Math.abs(c.speed), c.now + FASTER * dt);
+/** Moves every car. With rules, they stop at red lights and behind each other. `gates` are where each route crosses tracks, and cars wait there for a train with or without rules. */
+export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Car[][], gates?: Gate[][] | null) {
+  if (!rules && !gates) for (const c of cars) c.now = Math.min(Math.abs(c.speed), c.now + FASTER * dt);
   else for (const lane of lanes) {
-    const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules.stops[route];
+    const { total, route } = lane[0], way = Math.sign(lane[0].speed), stops = rules?.stops[route], shut = gates?.[route]?.filter((g) => g.way === way && g.crossing.shut);
     // Too full to keep apart, on a very short street.
     const follow = lane.length > 1 && lane.length * 9 < total;
     lane.forEach((c, i) => {
@@ -100,9 +101,14 @@ export function moveCars(cars: Car[], dt: number, rules: Rules | null, lanes: Ca
       if (stops) for (const s of stops) {
         // Cars start their route again at its end, so they also look past it.
         const d = ((((s.at - c.at) * way) % total) + total) % total;
-        if (s.way !== way || d > 60 || lightAt(rules.round.value, s.first) === "green") continue;
+        if (s.way !== way || d > 60 || lightAt(rules!.round.value, s.first) === "green") continue;
         // Too late to stop, so it drives on.
         if ((c.now * c.now) / (2 * HARD) > d) continue;
+        most = Math.min(most, d < 0.3 ? 0 : Math.sqrt(2 * BRAKE * d));
+      }
+      if (shut) for (const g of shut) {
+        const d = ((((g.at - c.at) * way) % total) + total) % total;
+        if (d > 60 || (c.now * c.now) / (2 * HARD) > d) continue;
         most = Math.min(most, d < 0.3 ? 0 : Math.sqrt(2 * BRAKE * d));
       }
       if (c.clear !== undefined && c.clear < 45) most = Math.min(most, c.clear < 0.2 ? 0 : Math.sqrt(2 * BRAKE * c.clear));

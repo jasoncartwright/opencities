@@ -1,8 +1,8 @@
 // Adapted from Jetpack City, flora/body.ts, grow.ts, palms.ts and species/{banyan,ficus,monkeypod}.ts.
 // Copyright (c) 2026 dannomayernotabot, MIT (see DATA-LICENSE.md).
 import * as THREE from "three";
-import { crownOf, frondAt, trunkOf } from "../detail.ts";
-import { BANYAN, COLUMN, CONE, LAYERED, LIVEOAK, OPEN, OVAL, PALM, PARASOL, RED, ROUND, SLENDER, SPREADING, UMBRELLA } from "../tree-shapes.mjs";
+import { cherryBoughs, crownOf, frondAt, trunkOf } from "../detail.ts";
+import { BANYAN, CHERRY, COLUMN, CONE, KANZAN, LAYERED, LIVEOAK, OPEN, OVAL, PALM, PARASOL, RED, ROUND, SLENDER, SPREADING, UMBRELLA } from "../tree-shapes.mjs";
 
 const CARD = { oval: 0, lobed: 2, big: 4, glossy: 5, fig: 6, pod: 8, fir: 10, skirt: 12, cedar: 13, hemlock: 14, feather: 15 };
 const V = THREE.Vector3, TAU = Math.PI * 2, TURN = 2.39996;
@@ -30,7 +30,7 @@ class Body {
   constructor(shape: number, level: Level) {
     this.level = level;
     this.bark = shape === SPREADING ? 2 : shape === COLUMN || shape === PARASOL ? 1
-      : [SLENDER, OPEN, RED, BANYAN, PALM].includes(shape) ? 3 : 0;
+      : [SLENDER, OPEN, RED, BANYAN, PALM, CHERRY, KANZAN].includes(shape) ? 3 : 0;
   }
   corner(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, light: number, sway: number, beat: number, off?: THREE.Vector3) {
     this.position.push(p.x, p.y, p.z);
@@ -239,6 +239,36 @@ function* skirt(b: Body, r: ReturnType<typeof dice>, tips: Bunch[], fig: boolean
   }
 }
 
+/** The plain cherry's branches, with smaller ones that curve away from them and short shoots at the ends. */
+function* cherry(b: Body, r: ReturnType<typeof dice>, tips: Bunch[], shape: number) {
+  const parts = crownOf(shape), { limbs, branches } = cherryBoughs(shape, 4);
+  const taper = (foot: number, tip: number) => [0, 1, 2, 3, 4].map((i) => mix(foot, tip, i / 4));
+  // Each limb starts thin inside the trunk, or its open end would stick out on the other side.
+  for (const path of limbs) b.tube(path, [0.009, 0.0165, 0.0148, 0.0132, 0.0115], 5, 0, 0, 0, 2);
+  yield;
+  for (const [i, path] of branches.entries()) {
+    const beat = r();
+    if (b.level === 2) b.twig(path[0], path[4], 0.01, beat);
+    else if (b.level) { b.twig(path[0], path[2], 0.011, beat); b.twig(path[2], path[4], 0.006, beat); }
+    // The fourth continues from the top of the trunk.
+    else b.tube(path, taper(i === 3 ? 0.0168 : 0.0112, 0.003), i === 3 ? 3 : 4, beat, 0.1);
+    for (const [k, [x, y, z, wide, high]] of parts.slice(i * 3, i * 3 + 3).entries()) {
+      const centre = new V(x, y, z), from = path[k === 1 ? 2 : 1];
+      if (k && !b.level) {
+        const knee = from.clone().lerp(centre, 0.5).add(new V(r(-0.02, 0.02), r(0.02, 0.045), r(-0.02, 0.02)));
+        b.tube([from, knee, centre], [0.0062, 0.0045, 0.002], 3, r(), 0.1);
+      } else { r(); r(); r(); r(); }
+      const phase = r(0, TAU);
+      for (let j = 0; j < 2; j++) {
+        const tip = centre.clone().add(polar(phase + j * Math.PI + r(-0.3, 0.3), wide * r(0.42, 0.56), high * r(-0.4, 0.4))), beat = r();
+        if (!b.level) b.twig(centre, tip, 0.0026, beat);
+        tips.push({ from: centre, tip, beat });
+      }
+    }
+    yield;
+  }
+}
+
 /** A spiral of bunches inside the plain tree's profile. Grow the long limbs first, then fork off them. */
 function* broadleaf(b: Body, r: ReturnType<typeof dice>, tips: Bunch[], shape: number, fork: number, radius: number) {
   const parts = crownOf(shape), top = shape === PARASOL ? 0.86 : shape === LAYERED || shape === OPEN ? 0.82 : 0.77;
@@ -302,6 +332,7 @@ const sprays: Record<number, number[]> = {
   [SLENDER]: [10, 0.081, 1, 1.08], [RED]: [12, 0.116, 1, 1.07], [OPEN]: [7, 0.076, 0.68, 1],
   [LAYERED]: [13, 0.146, 0.5, 0.93], [UMBRELLA]: [11, 0.267, 0.42, 1.03],
   [BANYAN]: [10, 0.249, 0.8, 1.05], [LIVEOAK]: [13, 0.22, 0.77, 0.99],
+  [CHERRY]: [13, 0.134, 0.55, 0.98], [KANZAN]: [13, 0.121, 0.8, 0.985],
 };
 
 // Reach and exposure of the surviving sprays, compared with the whole tree in tests/crowns.mjs.
@@ -310,6 +341,7 @@ const thinner: Record<number, number[]> = {
   [SLENDER]: [1, 0.97, 1.02, 0.99], [RED]: [1.04, 0.92, 1.01, 1], [OPEN]: [1.02, 1.02, 1.03, 1.02],
   [LAYERED]: [0.97, 0.95, 1.02, 1.04], [UMBRELLA]: [1.03, 1, 1.05, 1.05],
   [BANYAN]: [1.08, 0.99, 1.04, 1.04], [LIVEOAK]: [1.02, 0.95, 1.03, 1.06],
+  [CHERRY]: [1.05, 0.99, 1, 1], [KANZAN]: [1, 0.93, 1, 0.99],
 };
 
 /** Short crossing sprays straddle each fork, so the ends make cushions rather than spikes. */
@@ -348,7 +380,7 @@ function* foliage(b: Body, r: ReturnType<typeof dice>, tips: Bunch[], shape: num
   const gain = level ? thinner[shape][level + 1] : 1;
   const heart = level && (fig || pod || shape === LIVEOAK) ? mix(center, 0.55, level === 1 ? 0.6 : 0.95) : center;
   // At a distance the brighter sky-facing tips occupy less of a spray.
-  const lift = fig || shape === LIVEOAK || shape === OVAL ? 0.28 : shape === SLENDER ? 0.24 : 0.13;
+  const lift = fig || shape === LIVEOAK || shape === OVAL || shape === CHERRY ? 0.28 : shape === SLENDER ? 0.24 : 0.13;
   for (const { from, tip, beat } of tips) {
     const away = tip.clone().sub(new V(0, mid, 0)).normalize(), back = from.clone().sub(tip).clampLength(0, length * 0.45);
     const phase = r(0, TAU);
@@ -395,11 +427,14 @@ export function* grow(shape: number, variant = 0, level: Level = 0) {
   if (shape === PALM) yield* palm(b, r);
   else if (shape === CONE || shape === COLUMN) yield* conifer(b, r, shape === COLUMN);
   else {
-    const [fork, radius] = trunkOf(shape), tips: Bunch[] = [];
-    if (shape === UMBRELLA || shape === BANYAN || shape === LIVEOAK) {
-      b.tube([new V(0, -0.01), new V(0, 0.04), new V(0.006, fork * 0.6), new V(0, fork)],
+    const [fork, wide] = trunkOf(shape), tips: Bunch[] = [];
+    // The plain cherry's trunk is thick enough to show from the air. Beside it, that would be an old oak's.
+    const radius = shape === CHERRY || shape === KANZAN ? wide * 0.68 : wide;
+    if (shape === UMBRELLA || shape === BANYAN || shape === LIVEOAK || shape === CHERRY || shape === KANZAN) {
+      b.tube([new V(0, -0.01), new V(0, 0.04), new V(radius < wide ? 0.018 : 0.006, fork * 0.6), new V(0, fork)],
         [radius * 1.08, radius, radius * 0.89, radius * 0.74], 9, 0, 0, 0.47);
       if (shape === UMBRELLA) yield* rainTree(b, r, tips);
+      else if (shape === CHERRY || shape === KANZAN) yield* cherry(b, r, tips, shape);
       else yield* skirt(b, r, tips, shape === BANYAN);
     } else yield* broadleaf(b, r, tips, shape, fork, radius);
     yield;

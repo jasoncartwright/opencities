@@ -11,6 +11,7 @@ import { claimed, Claims, taken, useClaims } from "./claims";
 import { type Here, type Target, useFinds } from "./finds";
 import { Globe } from "./globe";
 import { Pages } from "./pages";
+import { Wish } from "./wish";
 import { NearButton, type OnNear } from "./near";
 import { Handle, type Height, heights } from "./sheet";
 
@@ -75,7 +76,7 @@ export function Explore({ places, current, here, onPick, onFind, onNear, onAdd, 
           {page === 0 && kind === "all" && spots.length > 0 && <ul className="mb-4 divide-y divide-line rounded-lg border border-line">{spots.map((f) => (
             <li key={f.key}><button onClick={() => onFind(f.target)} className="ph-no-capture flex min-h-12 w-full items-center justify-between gap-4 px-4 py-1.5 text-start hover:bg-surface"><span className="min-w-0 truncate font-semibold">{f.name}</span><span className="label max-w-[55%] shrink-0 truncate text-muted">{f.note}</span></button></li>
           ))}</ul>}
-          {missing && <Missing name={typed.trim()} onAdd={onAdd} />}
+          {missing && <><Missing name={typed.trim()} onAdd={onAdd} /><Wish name={typed.trim()} className="mb-3 rounded-lg border border-line" /></>}
           <p className={shown.length === places.length || !shown.length ? "sr-only" : "label mb-3 text-muted"} role="status">{count("places", shown.length)}</p>
           <div className="grid grid-cols-2 gap-3 sm:max-lg:grid-cols-3">{shown.slice(page * PAGE, (page + 1) * PAGE).map((p) => <PlaceCard key={p.id} place={p} current={p.id === current.id} lit={p.id === hover} onPick={pick} onHover={setHover} />)}</div>
           <Pages page={page} count={Math.ceil(shown.length / PAGE)} onPage={turn} />

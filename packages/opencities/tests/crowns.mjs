@@ -9,7 +9,7 @@ import { treeGeometry } from "../src/engine/detail.ts";
 import { leafy, variantOf } from "../src/engine/explore/leaves.ts";
 import { levelsOf } from "../src/engine/explore/twigs.ts";
 import { HOURS } from "../src/engine/light.ts";
-import { BANYAN, CONE, LIVEOAK, OPEN, PALM, PARASOL, RED, ROUND, SHAPES, SLENDER, SPREADING, UMBRELLA } from "../src/engine/tree-shapes.mjs";
+import { BANYAN, CHERRY, CONE, KANZAN, LIVEOAK, OPEN, PALM, PARASOL, RED, ROUND, SHAPES, SLENDER, SPREADING, UMBRELLA } from "../src/engine/tree-shapes.mjs";
 
 const { sun, beam } = HOURS.afternoon, light = new THREE.Vector3(...sun).normalize();
 const sky = [166, 206, 238], mix = (a, b, t) => a + (b - a) * t;
@@ -67,6 +67,7 @@ function wood(shape) {
   if (shape === OPEN) return [0.70, 0.64, 0.56];
   if (shape === PARASOL) return [0.42, 0.29, 0.22];
   if (shape === BANYAN) return [0.49, 0.44, 0.38];
+  if (shape === CHERRY || shape === KANZAN) return [0.20, 0.16, 0.15];
   return [0.34, 0.29, 0.24];
 }
 

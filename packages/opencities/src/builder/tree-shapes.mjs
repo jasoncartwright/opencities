@@ -2,9 +2,10 @@
 // The species says it, from a survey, the city's own list of trees, or OpenStreetMap.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { shapeIn, speciesShape, tallOf, SHAPES, withShape } from "../engine/tree-shapes.mjs";
+import { shapeIn, tallOf, SHAPES, withShape } from "../engine/tree-shapes.mjs";
 import { project } from "./geo.mjs";
 import { overpass, RECENT } from "./net.mjs";
+import { speciesShape } from "./plants.mjs";
 import { cityTrees, treeSurveyIn } from "./records.mjs";
 
 /** How far a tree on the map may stand from the same one in the list, in half meters. A laser scan finds the top of a crown, not the trunk. */

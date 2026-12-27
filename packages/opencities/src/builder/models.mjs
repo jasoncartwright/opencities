@@ -46,6 +46,15 @@ export const heldBy = (models, p) => onLines(models, p, (n, l) => n.at > l.from 
 /** Whether a road is drawn. Tunnels aren't, except where a road runs through the towers of a contributed bridge. `known` comes from knownBridges. */
 export const isOpen = (way, known, p) => !way.tags.tunnel || (way.tags.tunnel === "building_passage" && known.some((b) => b.whole && way.geometry.every((q) => q && b.near(p.to(q).map((v) => v / 2)))));
 
+/** The houses of a row drawn as one model, each with its own map id, so each keeps its own page: how high it is, then its outline, all in decimeters. */
+function housesOf(m, center, foot) {
+  const c = cornersOf(m), [east, north] = spotOf(m, center), roofs = m.faces.flatMap(([, , ...f]) => Array.from({ length: f.length / 3 }, (_, i) => { const t = f.slice(i * 3, i * 3 + 3).map((k) => c[k]); return { at: [0, 2].map((j) => (t[0][j] + t[1][j] + t[2][j]) / 3), up: Math.max(...t.map((q) => q[1])) }; }));
+  return m.houses.map(({ building, outline }) => {
+    const ring = outline.map((at) => spotOf({ at }, center)), own = ring.map(([x, y]) => [x - east, y - north]), ups = roofs.filter((r) => inside(r.at, own)).map((r) => r.up);
+    return [building, foot + (ups.length ? Math.max(...ups) : Math.max(...c.map((q) => q[1]))), ...ring.flat().map(Math.round)];
+  });
+}
+
 /** A contributed model as the viewer draws it: counted from the map's center and standing on its ground. `ground` takes a point in half meters and gives meters. */
 export function placeModel(m, center, ground) {
   const gates = m.gates?.map(({ width, height, ends }) => [width * 10, height * 10, ...ends.flatMap((at) => spotOf({ at }, center))].map(Math.round));
@@ -61,5 +70,5 @@ function standing(m, center, ground) {
     const z = up <= low ? Math.min(foot + up, Math.round(10 * ground([px / 5, py / 5])) - 3) : foot + up;
     return [px, z, py].map((v, j) => { const d = v - last[j]; last[j] = v; return d; });
   });
-  return { name: m.id, id: m.building, ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...((m.road || m.open) && { open: true }), ...(m.hollow && { hollow: true }), foot, corners, faces: m.faces };
+  return { name: m.id, id: m.building, ...(m.near && { near: [Math.round(east), Math.round(north)] }), ...((m.road || m.open) && { open: true }), ...(m.hollow && { hollow: true }), ...(m.houses && { houses: housesOf(m, center, foot) }), foot, corners, faces: m.faces };
 }

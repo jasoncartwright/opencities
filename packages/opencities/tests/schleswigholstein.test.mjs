@@ -30,6 +30,8 @@ test("a roof counts only for a building of its own size", () => {
   assert.equal(heightsFrom(pieces)(line), 10);
   assert.equal(roofsFrom(pieces)(line, 10).roof, "gabled");
   assert.equal(roofsFrom(pieces)(wide, 10), null);
+  // Bavaria and North Rhine-Westphalia describe a roof by its tags, which `addRoofs` reads.
+  assert.equal(roofsFrom(pieces.map((q) => ({ ...q, roof: { "roof:shape": q.roof } })))(line, 10), null);
 });
 
 test("the squares around Wedel are found", () => {

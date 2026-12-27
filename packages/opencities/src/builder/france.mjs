@@ -1,4 +1,6 @@
 // France's national map, BD TOPO, by the mapping agency IGN: how high each building's gutter is, and what its roof and walls are made of.
+import sharp from "sharp";
+import { topsOf } from "./bavaria.mjs";
 import { boxOf, inside, METERS } from "./geo.mjs";
 import { getBytes, getJson } from "./net.mjs";
 
@@ -30,6 +32,28 @@ export async function franceGround([s, w, n, e], say = () => {}) {
     for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const v = at(c + i, r + j); if (v !== null) seen.push(v); }
     return seen.length ? seen.sort((a, b) => a - b)[seen.length >> 1] : undefined;
   };
+}
+
+/** Every tree of a box that the laser scan shows above the ground, with its real height. A treetop is the highest spot around, and the scan's own class map marks it as a tall plant, not a building. */
+export async function franceTrees([s, w, n, e]) {
+  const SIZE = 2000, [x0, y0, x1, y1] = boxOf([[s, w], [s, e], [n, w], [n, e]].map((q) => lambert93(...q))).map(Math.floor), wide = x1 - x0, tall = y1 - y0, up = new Float32Array(wide * tall), wanted = [];
+  for (let i = 0; i < wide; i += SIZE) for (let j = 0; j < tall; j += SIZE) wanted.push([i, j]);
+  const layer = (i, j, name, format) => getBytes(`https://data.geopf.fr/wms-r?${new URLSearchParams({ SERVICE: "WMS", VERSION: "1.3.0", REQUEST: "GetMap", LAYERS: name, STYLES: "", CRS: "EPSG:2154", BBOX: [x0 + i, y0 + j, x0 + i + SIZE, y0 + j + SIZE].join(","), WIDTH: SIZE, HEIGHT: SIZE, FORMAT: format })}`, { timeout: 90_000 });
+  await Promise.all([0, 1].map(async () => {
+    for (let t; (t = wanted.pop()); ) {
+      const [i, j] = t, grid = "ELEVATION.ELEVATIONGRIDCOVERAGE.LAMB93", [top, ground, kinds] = await Promise.all([layer(i, j, `IGNF_LIDAR-HD_MNS_${grid}`, "image/x-bil;bits=32"), layer(i, j, `IGNF_LIDAR-HD_MNT_${grid}`, "image/x-bil;bits=32"), layer(i, j, "IGNF_LIDAR-HD_CLASS", "image/png").then((b) => sharp(b).removeAlpha().raw().toBuffer())]);
+      if (top.length !== SIZE * SIZE * 4 || ground.length !== top.length) throw new Error("France's heights came back in another form.");
+      const [a, b] = [top, ground].map((q) => new DataView(q.buffer, q.byteOffset, q.length));
+      for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) {
+        const x = i + c, y = j + SIZE - 1 - r, k = r * SIZE + c, h = a.getFloat32(k * 4, true) - b.getFloat32(k * 4, true), [red, green, blue] = [kinds[k * 3], kinds[k * 3 + 1], kinds[k * 3 + 2]];
+        // The class map draws plants over 50 cm in one bright green.
+        if (x < wide && y < tall && h > 0 && h < 60 && green > red + 50 && green > blue + 50) up[y * wide + x] = h;
+      }
+    }
+  }));
+  // Back from the survey's grid, in small steps that end within a centimeter.
+  const back = (x, y) => { let lat = (s + n) / 2, lon = (w + e) / 2; for (let i = 0; i < 4; i++) { const [a, b] = lambert93(lat, lon), turn = N * (lon - 3) * RAD, dx = x - a, dy = y - b; lat += (dy * Math.cos(turn) - dx * Math.sin(turn)) / METERS; lon += (dx * Math.cos(turn) + dy * Math.sin(turn)) / (METERS * Math.cos(lat * RAD)); } return [lat, lon]; };
+  return topsOf(up, wide, tall).map(([x, y, m]) => { const [lat, lon] = back(x0 + x + 0.5, y0 + y + 0.5); return { lat, lon, tall: Math.round(m * 10) / 10 }; }).filter((q) => q.lat > s && q.lat < n && q.lon > w && q.lon < e);
 }
 
 /** The tax office's codes, up to two for each building. */
@@ -108,7 +132,9 @@ export async function addFrance(buildings, [lat0, lon0], [s, w, n, e]) {
     }
   }));
   // The south has pale, half-round canal tiles instead of the north's dark flat ones. Their colors were measured in Bordeaux, in the photo of BD ORTHO.
-  if (lat0 < 46.3) for (const r of records.values()) if (r.roof === "tile") r.roof = "canal";
+  // Around Toulouse they are redder: these were measured on 549 tiled roofs in the same photo, with its blue haze taken off.
+  const south = lat0 < 44.4 && lon0 > 0.6 && lon0 < 2.4 ? "terracotta" : "canal";
+  if (lat0 < 46.3) for (const r of records.values()) if (r.roof === "tile") r.roof = south;
   const added = match(buildings, [...records.values()], to);
   return added ? { added, source: TOPO } : null;
 }

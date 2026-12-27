@@ -1,5 +1,5 @@
 // Which places belong on the shared map, and how to look one up.
-import { boxOf, METERS } from "./geo.mjs";
+import { boxOf, METERS, simplify } from "./geo.mjs";
 import { LANGUAGES, reads } from "./languages.mjs";
 import { getJson } from "./net.mjs";
 
@@ -60,6 +60,21 @@ export async function namesOf(osm, languages = LANGUAGES) {
   return names;
 }
 
+/** The most points a border may have, as `npm run check` allows. */
+const MOST = 4000;
+/** Makes a border with too many points simpler, a little at a time, and leaves the others as they are. A municipality can be far wider than its map, with a long border through the mountains. */
+export function lighten(rings, most = MOST) {
+  const count = (list) => list.reduce((n, r) => n + r.length, 0);
+  let light = rings;
+  for (let off = 25; count(light) > most && off < 1000; off *= 1.25) {
+    light = rings.map((r) => {
+      const wide = METERS * Math.cos((r[0][0] * Math.PI) / 180), flat = r.map(([lat, lon], i) => [lon * wide, lat * METERS, i]), s = simplify(flat, off);
+      return s.length > 2 ? s.map(([, , i]) => r[i]) : r;
+    });
+  }
+  return light;
+}
+
 /** A place's real border from OpenStreetMap, so roaming changes cities where the cities do. Only the parts near the map are kept. */
 export async function borderOf(osm, { center: [lat, lon], reach }) {
   const [type, id] = osm.split("/");
@@ -68,7 +83,7 @@ export async function borderOf(osm, { center: [lat, lon], reach }) {
   const up = reach / METERS, side = up / Math.cos((lat * Math.PI) / 180);
   const rings = (shape.type === "Polygon" ? [shape.coordinates] : shape.coordinates).flat().map((r) => r.slice(0, -1).map(([x, y]) => [Math.round(y * 1e5) / 1e5, Math.round(x * 1e5) / 1e5]))
     .filter((r) => { const [s, w, n, e] = boxOf(r); return s < lat + up && n > lat - up && w < lon + side && e > lon - side; });
-  return rings.length ? { source: `https://www.openstreetmap.org/${osm}`, checked: new Date().toISOString().slice(0, 10), rings } : null;
+  return rings.length ? { source: `https://www.openstreetmap.org/${osm}`, checked: new Date().toISOString().slice(0, 10), rings: lighten(rings) } : null;
 }
 
 /** How many Wikipedias write about each Wikidata entry, which tells a landmark from a rock with a name. */

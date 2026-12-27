@@ -29,8 +29,8 @@ const triangles = (list) => {
 
 for (const [id, style] of [["us/hanover", "newengland"], ["us/scottsdale", "desert"]]) test(`squares of ${id} hold exactly what the whole map draws`, () => {
   const data = bare(read(id)), look = STYLES[style], ground = groundOf(data.hills), known = () => 0, raised = { ground, banks: data.banks ?? (data.posts && []), posts: data.posts };
-  const { flat, tiled } = pitched(data.buildings, look.tiles), { base, spots, rows } = cut(data, centerOf(id), look.tiles);
-  const whole = [buildingGeometry({ ...data, buildings: flat }, ground, known, look.glass), partGeometry([...(data.parts ?? []), ...tiled], known, ground, look.glass), decksOf(data.decks ?? [], look.road, data.deckColors, raised)()];
+  const { flat, tiled, numbers } = pitched(data.buildings, look.tiles, numbersOf(data.buildings.length, data.gone)), { base, spots, rows } = cut(data, centerOf(id), look.tiles);
+  const whole = [buildingGeometry({ ...data, buildings: flat }, ground, known, look.glass, numbers), partGeometry([...(data.parts ?? []), ...tiled], known, ground, look.glass), decksOf(data.decks ?? [], look.road, data.deckColors, raised)()];
   const roads = decksOf(base.decks ?? [], look.road, base.deckColors, raised), pieces = spots.flatMap((s) => {
     const { b, p, t } = rows.get(s.key);
     return [buildingGeometry({ ...base, stadiums: [], buildings: b.map(([, ...r]) => r) }, ground, known, look.glass, b.map(([n]) => n)), partGeometry([...p, ...t], known, ground, look.glass), roads(s.d ?? [], s.o ?? [])];
@@ -58,6 +58,16 @@ test("smaller numbers keep positions and what picks a wall's look exact", () => 
 });
 
 test("buildings keep their numbers when others are taken out", () => assert.deepEqual(numbersOf(4, [0, 2, 3]), [1, 4, 5, 6]));
+
+test("buildings keep their look when one is drawn by hand, also where some get pitched roofs", () => {
+  // Small houses, which may get a tile roof, between large blocks, which never do.
+  const buildings = Array.from({ length: 60 }, (_, i) => { const x = i * 200, [w, d] = i % 3 ? [20, 30] : [90, 120]; return [`w${i}`, i % 3 ? 12 : 40, x, 0, x + w, 0, x + w, d, x, d]; });
+  const looks = (scene) => { const { rows } = cut(scene, [52.24, 21.011], STYLES.newengland.tiles), all = [...rows.values()]; return new Map([...all.flatMap((r) => r.b.map(([n, id]) => [id, `flat ${n}`])), ...all.flatMap((r) => r.t.map((p) => [p[9], `tiled ${p[8]} ${p[7]}`]))]); };
+  const whole = looks({ buildings }), some = looks({ buildings: buildings.filter((_, i) => i !== 30 && i !== 41), gone: [30, 41] });
+  assert.ok([...whole.values()].some((l) => l.startsWith("tiled")) && [...whole.values()].some((l) => l.startsWith("flat")));
+  assert.equal(some.size, 58);
+  for (const [id, look] of some) assert.equal(look, whole.get(id), id);
+});
 
 test("squares of London hold every landmark once, just as the whole map draws it", () => {
   const { models } = read("gb/london"), { base, spots, rows } = cut({ ...bare(read("gb/london")), models }, centerOf("gb/london"), undefined, (id) => (id === models[0].id ? 2 : 0)), all = [...rows.values()], known = () => 0;

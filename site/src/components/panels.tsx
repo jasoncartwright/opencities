@@ -14,6 +14,7 @@ import { Exa, useFound } from "./more";
 import { KINDS } from "./walk";
 import { Challenge } from "./challenge";
 import { Claims, useClaims } from "./claims";
+import { MostWanted } from "./wish";
 
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="text-[2.5rem] leading-none max-sm:text-[2rem]">{children}</h2>;
 
@@ -28,7 +29,7 @@ const Prompt = ({ title, text, children }: { title: string; text: string; childr
   </>;
 };
 /** Names no city unless someone searched for a missing one, so adding and improving both stay open. */
-export const ContributePanel = ({ subject, places }: { subject: string; places: Listed[] }) => { const text = useText(), claims = useClaims(places); return <Prompt title={subject ? text.t("build.title", { name: subject }) : text.t("contribute")} text={contributePrompt(text, { missing: subject })}><Challenge places={places} /><Claims claims={claims} /></Prompt>; };
+export const ContributePanel = ({ subject, places, onPick }: { subject: string; places: Listed[]; /** Chooses a wanted city to build. */ onPick: (name: string) => void }) => { const text = useText(), claims = useClaims(places); return <Prompt title={subject ? text.t("build.title", { name: subject }) : text.t("contribute")} text={contributePrompt(text, { missing: subject })}><Challenge places={places} /><MostWanted most={10} onPick={onPick} className="rounded-lg border border-line p-1.5" /><Claims claims={claims} /></Prompt>; };
 export const UsePanel = ({ place }: { place: Listed }) => { const text = useText(); return <Prompt title={text.t("use")} text={usePrompt(text, place)} />; };
 
 const ORDER = ["year", "height", "floors", "renovated", "material"], HIDDEN = ["architect", "style"], FACTS = new Set([...ORDER, "use", "address", "elevation"]), SOME = 5;

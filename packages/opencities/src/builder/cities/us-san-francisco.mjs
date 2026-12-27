@@ -1,4 +1,5 @@
-import { BANYAN, ROUND, speciesShape } from "../../engine/tree-shapes.mjs";
+import { speciesShape } from "../plants.mjs";
+import { BANYAN, ROUND } from "../../engine/tree-shapes.mjs";
 import { getJson } from "../net.mjs";
 
 /** Street figs here are mostly clipped Indian laurels. Draw them all round, without the hanging roots of a banyan in Hawaiʻi. */

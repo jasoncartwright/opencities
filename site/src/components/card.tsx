@@ -1,4 +1,6 @@
 import { type Listed, where } from "@/lib/brand";
+import { useHere } from "./here";
+import { useText } from "./text";
 
 const roll = (s: string) => { let h = 7; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return () => ((h = (h * 1664525 + 1013904223) >>> 0) / 4294967296); };
 
@@ -17,6 +19,7 @@ function Drawing({ place }: { place: Listed }) {
 }
 
 export function PlaceCard({ place, current, onPick, onHover, lit }: { place: Listed; current?: boolean; onPick: (p: Listed) => void; onHover?: (id: string | null) => void; lit?: boolean }) {
+  const { count } = useText(), people = useHere().places[place.id] ?? 0;
   return (
     <button
       onClick={() => onPick(place)} aria-current={current || undefined}
@@ -27,6 +30,13 @@ export function PlaceCard({ place, current, onPick, onHover, lit }: { place: Lis
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {place.picture ? <img src={`/places/${place.id}/preview-small.webp`} alt="" loading="lazy" className="size-full object-cover" /> : <Drawing place={place} />}
       </span>
+      {people > 0 && (
+        <span className="absolute end-2 top-2 flex items-center gap-1 rounded-full bg-black/70 py-0.5 ps-2 pe-2.5 text-sm leading-tight font-semibold text-white tabular-nums">
+          <svg viewBox="0 0 16 16" className="size-3.5" fill="currentColor" aria-hidden><circle cx="8" cy="4.5" r="3.2" /><path d="M2 15a6 6 0 0 1 12 0Z" /></svg>
+          <span aria-hidden>{people}</span>
+          <span className="sr-only">{count("walk.with", people)}</span>
+        </span>
+      )}
       <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 via-black/40 to-transparent px-3.5 pt-7 pb-2.5 text-white">
         <span className="block truncate text-lg leading-tight font-medium">{place.name}</span>
         {where(place) && <span className="block truncate text-[15px] leading-tight">{where(place)}</span>}

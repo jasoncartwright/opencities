@@ -157,10 +157,16 @@
       "used": "Aerial photos, and where trees stand in parks"
     },
     {
+      "name": "IGN, LiDAR HD",
+      "license": "Licence Ouverte 2.0",
+      "url": "https://geoservices.ign.fr/lidarhd",
+      "used": "Height and roofs of the Musée d'Orsay"
+    },
+    {
       "name": "william-wei-zhu",
       "license": "MIT",
       "url": "https://github.com/william-wei-zhu/opencities",
-      "used": "Shapes of the Eiffel Tower, the Louvre, Notre-Dame, the Arc de Triomphe and Sacré-Cœur"
+      "used": "Shapes of the Eiffel Tower, the Louvre, Notre-Dame, the Arc de Triomphe, Sacré-Cœur and the Musée d'Orsay"
     }
   ],
   "view": {

@@ -17,7 +17,7 @@ export type Host = { x: number; y: number; z: number; turn: number; air: boolean
 /** The person at this screen, as the one who takes others along. */
 export const ME = "me";
 /** `body` is what is seen of them, once it has loaded. */
-type One = { avatar: string; now: Other; track: ReturnType<typeof trackOf>; far: number; bubble: ReturnType<typeof bubbleOf>; label: ReturnType<typeof labelOf>; arrow: ReturnType<typeof arrowOf>; /** Whether they chose a name. */ named: boolean; body: Avatar | null; ride: Ride | null; /** What the ride is, or is becoming. */ riding: string; wanted: boolean; coming: boolean; grown: number; air: boolean; tries: number; /** Whose ride they are on, and in which seat. */ on: string | null; seat: number };
+type One = { avatar: string; now: Other; track: ReturnType<typeof trackOf>; far: number; bubble: ReturnType<typeof bubbleOf>; label: ReturnType<typeof labelOf>; arrow: ReturnType<typeof arrowOf>; /** What they are called, or empty without a name. */ name: string; body: Avatar | null; ride: Ride | null; /** What the ride is, or is becoming. */ riding: string; wanted: boolean; coming: boolean; grown: number; air: boolean; tries: number; /** Whose ride they are on, and in which seat. */ on: string | null; seat: number };
 
 /** How many people are drawn, how far away, in meters, and how many of them in cars. */
 const MOST = 12, REACH = 400, CARS = 4;
@@ -112,7 +112,7 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
       if (far > PULL) head.sub(eye).multiplyScalar(PULL / far).add(eye);
       // Half the size from 300 meters on, so a crowd in the distance doesn't cover the city.
       const scale = 1 - 0.5 * Math.min(1, Math.max(0, (far - 40) / 260));
-      head.y += o.label.step(head, eye, far > 1.5 && (o.named || !o.body), scale * fit);
+      head.y += o.label.step(head, eye, far > 1.5 && (o.name !== "" || !o.body), scale * fit);
       o.bubble.step(dt, head, eye, scale);
     }
     hidden.sort((a, b) => a.far - b.far).length = Math.min(hidden.length, ARROWS);
@@ -135,13 +135,15 @@ export function othersOf({ scene, light, renderer, ground, folder, car }: { scen
       const bubble = bubbleOf(), label = labelOf(), arrow = arrowOf();
       label.name(name || "🙂");
       addTraveler(scene, bubble.sprite, label.sprite, arrow.sprite);
-      all.set(id, { avatar, now: step, track: trackOf(step, now), far: Infinity, bubble, label, arrow, named: Boolean(name), body: null, ride: null, riding: "", wanted: false, coming: false, grown: 0, air: false, tries: 0, on: null, seat: 0 });
+      all.set(id, { avatar, now: step, track: trackOf(step, now), far: Infinity, bubble, label, arrow, name, body: null, ride: null, riding: "", wanted: false, coming: false, grown: 0, air: false, tries: 0, on: null, seat: 0 });
       since = 1;
     },
     /** Someone got on a ride, or off it. `on` is whose, or `ME`. */
     ride(id: string, on: string | null, seat = 0) { const o = all.get(id); if (o) { o.on = on; o.seat = seat; } },
     /** Where the one who takes this person along is now, with the seats, if they are in view. */
     host(id: string, now = performance.now() / 1000) { const o = all.get(id); return o ? hostOf(o, now) : null; },
+    /** Everybody here, however far, where their last word puts them. */
+    everybody() { return [...all].map(([id, o]) => ({ id, name: o.name, on: o.on, x: o.now.x, y: o.now.y, z: o.now.z, turn: o.now.turn, air: o.now.air })); },
     /** Everybody within so many meters, nearest first. */
     near(reach: number) { return [...all].filter(([, o]) => o.far <= reach).sort((a, b) => a[1].far - b[1].far).map(([id, o]) => ({ id, far: o.far, way: o.now.way, on: o.on })); },
     say(id: string, emoji: string) { const o = all.get(id); o?.bubble.say(emoji); },

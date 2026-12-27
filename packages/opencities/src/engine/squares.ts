@@ -30,7 +30,8 @@ export function numbersOf(count: number, gone: number[] = []) {
 /** Divides a map into squares, so the ones in view can load first. They are tiles of the standard web map grid, so a spot has the same square on every map it is on. Busy areas get smaller squares. What is left over, such as streets and water, stays in `base`. */
 export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: string[], known: (id: string | 0) => number = () => 0, stream = false): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
   const light = lighten(data.parts ?? []);
-  const { flat, tiled } = tiles ? pitched(data.buildings, tiles) : { flat: data.buildings, tiled: [] as Part[] }, numbers = numbersOf(flat.length, data.gone);
+  // Numbered before any get a pitched roof, because `gone` counts them all.
+  const all = numbersOf(data.buildings.length, data.gone), { flat, tiled, numbers } = tiles ? pitched(data.buildings, tiles, all) : { flat: data.buildings, tiled: [] as Part[], numbers: all };
   type Thing = { /** Its tile at the narrowest zoom. */ x: number; y: number; size: number; box: [number, number, number, number]; high: number; put: (rows: Rows, spot: Spot) => void };
   const things: Thing[] = [], finest = stream ? STREAM_NARROWEST : NARROWEST, wide = 111320 * 2 * Math.cos((center[0] * Math.PI) / 180);
   const add = (list: number[], step: number, high: number, size: number, put: Thing["put"]) => {
@@ -80,7 +81,7 @@ export function cut(data: SceneData, center: [lat: number, lon: number], tiles?:
       spot.box = [Math.min(spot.box[0], t.box[0]), Math.min(spot.box[1], t.box[1]), Math.max(spot.box[2], t.box[2]), Math.max(spot.box[3], t.box[3])];
       spot.high = Math.ceil(Math.max(spot.high, t.high));
     }
-    for (const id of [...own.b.map((r) => r[1]), ...own.p.map((r) => r[9]), ...own.t.map((r) => r[9]), ...(own.m ?? []).map(([, m]) => m.id ?? 0)]) { const k = known(id); if (k) (own.k ??= {})[id] = k; }
+    for (const id of [...own.b.map((r) => r[1]), ...own.p.map((r) => r[9]), ...own.t.map((r) => r[9]), ...(own.m ?? []).flatMap(([, m]): (string | 0)[] => m.houses?.map(([id]) => id) ?? [m.id ?? 0])]) { const k = known(id); if (k) (own.k ??= {})[id] = k; }
     spots.push(spot);
     rows.set(spot.key, own);
   };

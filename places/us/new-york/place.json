@@ -109,6 +109,12 @@
       "used": "Positions and species of trees. Their heights are estimated from the trunk size"
     },
     {
+      "name": "NYC Landmarks Preservation Commission, Historic Districts",
+      "license": "No restrictions (NYC Administrative Code 23-502)",
+      "url": "https://data.cityofnewyork.us/d/skyk-mpzq",
+      "used": "Where street signs are brown"
+    },
+    {
       "name": "USDA NAIP through USGS",
       "license": "Public domain",
       "url": "https://www.usgs.gov/centers/eros/science/usgs-eros-archive-aerial-photography-national-agriculture-imagery-program-naip",

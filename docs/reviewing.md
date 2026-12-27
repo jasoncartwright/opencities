@@ -53,7 +53,14 @@ The order matters: when two of them pull against each other, the higher one wins
 
 - [ ] The speed in the report is within every [speed limit](../README.md#keep-every-place-fast)
 - [ ] Any speed test is two runs before and two after, on a computer that isn't busy. A new city has no before, so it gets two runs. If one is over a limit, say so in the report instead of measuring again
-- [ ] A normal city needs no speed test of your own when it changes nothing shared and the contributor's numbers, for the newest map, are about three quarters of each limit or less. A change to the whole site always gets one
+- [ ] A normal city needs no speed test of your own when it changes nothing shared, and both of these are about three quarters of each limit or less: the sizes that GitHub measured, and the contributor's own speed numbers for the newest map
+  - Find the sizes under **Sizes** in the pull request's checks. They only inform you and never block a merge. GitHub's computers have no graphics card, so they can't say how fast a place opens or whether it freezes
+  - If GitHub measured nothing, for example because the check still waits for an approval, the contributor's table is enough
+- [ ] A change to the whole site and a very big city, such as Paris or London, always get a speed test on a Mac, and it covers a first visit too:
+  - **No extra runs.** Of the two runs before, one is a normal visit and one a first visit, with `FIRST=1` in front of `npm run speed`. The same goes for the two runs after, in the same order. A new city has only the two after
+  - **Compare like with like:** the first visit before with the first visit after, and the normal one with the normal one. A first visit usually freezes for longer, so comparing it with a normal one says nothing. Measure before and after in one session on the Mac, one right after the other, because the same version can differ a lot from one hour to the next
+  - **The longest freeze stays under 200 ms on a first visit too.** The other limits are for a normal visit. The command checks all of them every time, so on a first visit look only at the freeze
+  - Two of the five cities we measured are over that today: Warsaw with 289 and 291 ms, and Paris with 243 in one of two runs (2026-12-27). First-visit numbers from before the correction of `FIRST=1` that day don't count. Until that is fixed, a change must not make their first visit worse. After that, the limit counts for them too, and this line goes
 - [ ] The place is within the size limits, which `npm run check` measures
 
 ### 4. True to the real place
@@ -241,7 +248,7 @@ Don't repeat what the command already did:
 | Step | How much |
 | --- | --- |
 | The pictures in the report | Look once at the sheet, and at a single picture only when something on it looks odd. The command flies the tour, so open Chrome only if it fails, or the change touches the tour or the viewer |
-| Speed | Only for a city or the whole site, never for a building. `npm run review` measures once, and a normal city whose own numbers are well within the limits needs no more. Any other speed test is two runs before and two after, as "Speed" above says |
+| Speed | Only for a city or the whole site, never for a building. `npm run review` measures once, and a normal city needs no more when GitHub's sizes and the contributor's numbers are well within the limits. Any other speed test is two runs before and two after. For the whole site or a very big city, one of each two is a first visit, as "Speed" above says |
 | Checks before the push | Skip them if they passed on a `main` from the last hour and the newest `main` merges without conflicts. GitHub runs them again on `main` |
 | Names of private people | Act on one you notice: take out the name and address, and list the home's map id under `"private"` in `place.json`, so a rebuild keeps them out. Don't search the files for them. The command finds phone numbers and email addresses |
 
@@ -258,6 +265,7 @@ The checks themselves are under "Our six principles".
    - If the pull request improves a place that is already live, look only at what it changed
    - The contributor's before and after pictures show that a shared change leaves other places as they were. Open another city yourself only when they are missing or look wrong
    - Don't write extra tests for something the pull request's own tests cover. If something odd happens, try it once more first
+   - An inside is of a public place: open its `public` page, and see that it says anyone may visit. The model shows no staff, security or private rooms. See [interiors.md](interiors.md)
 5. **Merge.** Push the fixes to the contributor's branch, so the pull request stays theirs. Only the four people in "Who can merge" can update `main`. Use `npm run finish`, or merge locally with `--no-ff` and push from your own account
 6. **Finish.** Follow "After a merge" in [AGENTS.md](../AGENTS.md): check the live site, thank the contributor and clean up. Thank them as soon as the live page and their certificate work. The check on `main` takes about 3 minutes and repeats what already passed, so look at it last, before you clean up
 

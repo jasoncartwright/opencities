@@ -7,6 +7,7 @@ import { squaresFrom, unpack } from "./pack.ts";
 import { bringIn, type Rows } from "./squares.ts";
 import { STYLES } from "./styles.ts";
 import { drivesLeft } from "./traffic.ts";
+import { prepare } from "./prepare.ts";
 
 // Only the active map has a traveler. Unlike scenery there is no second
 // copy to draw past the border while the next map is still opening.
@@ -45,17 +46,19 @@ export const MOST = 3;
 export const ROOM = 250;
 /** How much closer another neighbor must be to take the place of one that is already here, in meters, so two never keep taking turns. */
 const STAY = 400;
+/** How close a neighbor that takes more than the memory left must be before it comes, in meters. Someone who goes there still finds it, and nobody far away pays for it. */
+const REACHED = 300;
 /** How long the view must want the same neighbors before one is let go, in milliseconds, so turning around doesn't load the same maps again and again. */
 const CALM = 700;
 /** How far the view must be in a neighbor before that one comes first, in meters, so moving along a border changes nothing. */
 const PAST = 100;
 
-/** Which neighbors to have open: the closest ones in view. `away` is the distance to each, null where it isn't in view, or below zero where the view is in it. One that is here stays until its place is needed. `sizes` says how much memory each takes, and `room` how much is left for all of them. The closest one always comes, however large, or someone who goes there would find nothing. */
+/** Which neighbors to have open: the closest ones in view. `away` is the distance to each, null where it isn't in view, or below zero where the view is in it. One that is here stays until its place is needed. `sizes` says how much memory each takes, and `room` how much is left for all of them. The closest one also comes when it is too large, but only once the view is almost there, or someone who goes there would find nothing. */
 export function closest(away: (number | null)[], here: boolean[], { most = MOST, sizes = [], room = Infinity }: { most?: number; sizes?: number[]; room?: number } = {}) {
-  const size = (i: number) => sizes[i] ?? 0, order = away.flatMap((d, i) => (d === null ? [] : [[d < 0 ? d : Math.max(0, d - (here[i] ? STAY : 0)), i]])).sort((a, b) => a[0] - b[0] || Number(here[b[1]]) - Number(here[a[1]])).map(([, i]) => i);
+  const size = (i: number) => sizes[i] ?? 0, order: [far: number, i: number][] = away.flatMap((d, i): [number, number][] => (d === null ? [] : [[d < 0 ? d : Math.max(0, d - (here[i] ? STAY : 0)), i]])).sort((a, b) => a[0] - b[0] || Number(here[b[1]]) - Number(here[a[1]]));
   const wanted: number[] = [], leave: number[] = [];
   let used = 0;
-  for (const i of order) if (wanted.length < most && (!wanted.length || used + size(i) <= room)) { wanted.push(i); used += size(i); }
+  for (const [far, i] of order) if (wanted.length < most && (used + size(i) <= room || (!wanted.length && far <= REACHED))) { wanted.push(i); used += size(i); }
   const spare = here.flatMap((h, i) => (h && !wanted.includes(i) ? [i] : [])).sort((a, b) => (away[b] ?? Infinity) - (away[a] ?? Infinity) || 0);
   let count = wanted.length + spare.length;
   for (const i of spare) used += size(i);
@@ -128,7 +131,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
   const open: (Open | null)[] = near.map(() => null), asked = near.map(() => 0), tries = near.map(() => 0), mine = { value: new THREE.Vector4(0, 0, 0, 1) };
   const seen = new WeakSet<THREE.Material>();
   /** Every surface learns to leave out what another city draws. */
-  const teach = (scene: THREE.Scene, own: typeof mine) => scene.traverse((o) => {
+  const teach = (scene: THREE.Object3D, own: typeof mine) => scene.traverse((o) => {
     const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
     if (!m || traveling.has(o)) return;
     for (const material of [m].flat()) {
@@ -142,7 +145,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
       material.needsUpdate = true;
     }
   });
-  let street = false, closed = false, ready = false, help = false, time: Parameters<City["setTime"]>[0] | null = null, weather: Parameters<City["setWeather"]>[0] = null;
+  let street = false, closed = false, ready = false, help = false, time: Parameters<City["setTime"]>[0] | null = null, weather: Parameters<City["setWeather"]>[0] = null, bloom: boolean | null = null;
   let calm = { key: "", since: 0 }, again: ReturnType<typeof setTimeout> | undefined;
   const over = () => closed || gone();
   const sizes = near.map((a) => a.shapes ?? 0), room = ROOM - (place.shapes ?? 0);
@@ -186,7 +189,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     if (quit()) return;
     const from = (a: [number, number]): [number, number] => { const [e, n] = flatten(theirPlace.center)(a); return [e / 2, n / 2]; }, { near: close, mid } = theirPlace.photoSpots ?? {};
     const looked = [close, mid, theirPlace.view?.at, theirPlace.walk?.at].flatMap((a) => (a ? [from(a)] : [])).map(([e, n]): [number, number] => [e, -n]);
-    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), first: true, stream: plan.stream === true }, rest);
+    const city = await buildCity(data, STYLES[theirPlace.style] ?? STYLES.city, { base: large, photos: theirPlace.photos, spots: { ...(close && { near: from(close) }), ...(mid && { mid: from(mid) }) }, ...(theirPlace.photoSpots && looked.length && { focus: looked }), left: drivesLeft(theirPlace.id), ...(theirPlace.merry && { christmas: theirPlace.center }), ...(theirPlace.clock && { hours: `${folder}/hours.json` }), blossoms: theirPlace.blossoms, first: true, stream: plan.stream === true }, rest);
     if (quit()) return city.dispose();
     let shown = false;
     const coming = bringIn({
@@ -198,7 +201,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     });
     await coming.opening;
     if (quit()) { coming.stop(); return city.dispose(); }
-    city.setHelp(help); if (time) city.setTime(time); city.setWeather(weather);
+    city.setHelp(help); if (time) city.setTime(time); city.setWeather(weather); city.setBloom(bloom);
     for (let n = 0; n < 3; n++) city.settle(1);
     await city.load(renderer, wake, rest);
     if (quit()) { coming.stop(); return city.dispose(); }
@@ -207,7 +210,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     Object.assign(city.sky.material.uniforms, sky);
     teach(city.scene, own);
     // The programs are ready before the first picture that needs them.
-    await renderer.compileAsync(city.scene, new THREE.PerspectiveCamera()).catch(() => {});
+    await prepare(renderer, city.scene, new THREE.PerspectiveCamera(), null, quit);
     if (quit()) { coming.stop(); return city.dispose(); }
     open[i] = { slot, own, city, x, z, y: zeroOf(data.hills, theirPlace) - low, stop: coming.stop };
     credit(theirPlace.sources);
@@ -260,7 +263,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     },
     /** Whether every neighbor in view is there. */
     settled: () => ready && !asked.some(Boolean),
-    teach: (scene: THREE.Scene) => teach(scene, mine),
+    teach: (scene: THREE.Object3D) => teach(scene, mine),
     step(settle: number, dt: number, roaming = false) {
       street = roaming;
       each(({ city }) => { city.close(street); city.settle(settle); city.update(dt); });
@@ -297,6 +300,7 @@ export function besides({ place, low, renderer, base, get, rest, gone, eye, wake
     },
     setHelp(on: boolean) { help = on; each(({ city }) => city.setHelp(on)); },
     setTime(t: Parameters<City["setTime"]>[0]) { time = t; each(({ city }) => city.setTime(t)); },
+    setBloom(on: boolean | null) { bloom = on; each(({ city }) => city.setBloom(on)); },
     setWeather(w: Parameters<City["setWeather"]>[0]) { weather = w; each(({ city }) => city.setWeather(w)); },
     restore() { each(({ city }) => city.restore(renderer, wake)); },
     /** Keep just the other side of the crossing warm, including the view looking back. */

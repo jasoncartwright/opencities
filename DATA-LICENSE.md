@@ -7,7 +7,7 @@ City data is made available under the [Open Database License 1.0 (ODbL)](https:/
 In short, you can use it for anything, including commercial work, if you:
 
 - **Credit it.** Show "© OpenStreetMap contributors" linked to openstreetmap.org/copyright, "OpenCities", and the other sources listed in that place's `place.json`. The viewer does this for you. [ATTRIBUTION.md](ATTRIBUTION.md) has a credit to copy.
-- **Share improvements.** If you publish an improved version of the data, share it under the ODbL too. Your own app and images made from the map stay yours.
+- **Share improvements.** If you publish an improved version of the data, or something made from it, share the improved data under the ODbL too. Your own app and images made from the map stay yours.
 
 This summary is not the license. Please read the full text.
 
@@ -216,6 +216,7 @@ The following adaptations are under the MIT License:
 - [Jetpack City](https://github.com/dannomayernotabot/jetpack-city/tree/b0eb1f9/src/scene): air, clouds, dome, light settings and drawing across frames. Copyright (c) 2026 dannomayernotabot
 - [Cloud Lab](https://github.com/lovisdotio/cloud-lab/blob/ca81df1/engine/library.mjs): lighting values from alpine, dawn, gold, ember and moon. Copyright (c) 2026 Lovis Odin
 - [Holo](https://github.com/andyszy/holo/tree/e1632d7/src/world): only the sky-light blend, sky rotation and Milky Way code, released under MIT for this contribution. Copyright (c) 2026 andyszy
+- [Jetpack City](https://github.com/dannomayernotabot/jetpack-city/blob/a9c50f4/src/scene/film/lens.ts): the sun's flare in the lens. Copyright (c) 2026 dannomayernotabot
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

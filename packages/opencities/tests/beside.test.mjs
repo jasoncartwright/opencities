@@ -62,9 +62,17 @@ test("only as many neighbors are drawn as fit into the memory", () => {
   assert.equal(closest([1, 2, 3, 4], Array(4).fill(false), { sizes: [1, 1, 1, 1], room: 250 }).wanted.length, 3);
 });
 
-test("the closest neighbor always comes, even when it is too large", () => {
+test("a neighbor that is too large comes once the view is almost there", () => {
   assert.deepEqual(closest([100, 200], [false, false], { sizes: [90, 10], room: 40 }).wanted, [0]);
   assert.deepEqual(closest([100, 600], [false, true], { sizes: [90, 10], room: 40 }), { wanted: [0], leave: [1] });
+  // From farther away it stays out, and a smaller one behind it can come.
+  assert.deepEqual(closest([301, null], [false, false], { sizes: [90, 10], room: 40 }).wanted, []);
+  assert.deepEqual(closest([301, 600], [false, false], { sizes: [90, 10], room: 40 }).wanted, [1]);
+  // One that is here stays a little longer, so it never comes and goes at the same spot, and leaves after that.
+  assert.deepEqual(closest([700], [true], { sizes: [90], room: 40 }), { wanted: [0], leave: [] });
+  assert.deepEqual(closest([701], [true], { sizes: [90], room: 40 }), { wanted: [], leave: [0] });
+  // One that fits comes from any distance.
+  assert.deepEqual(closest([2000], [false], { sizes: [40], room: 40 }).wanted, [0]);
   // Where the view is in a neighbor, that one comes, even if the one that is here is close.
   assert.deepEqual(closest([-1, 0], [false, true], { sizes: [90, 10], room: 40 }), { wanted: [0], leave: [1] });
 });

@@ -6,7 +6,7 @@ import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedB
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
-import { checkModel, lowestOf } from "../src/check.mjs";
+import { checkModel, lowestOf, outlinesOf } from "../src/check.mjs";
 import * as THREE from "three";
 import { pick, solidsOf } from "../src/engine/pick.ts";
 
@@ -110,6 +110,23 @@ test("people walk through a contributed bridge, and can still tap it", () => {
   assert.deepEqual([solids(model, false), solids(model, true)], [1, 1]);
 });
 
+test("each house of a row that is one model can be tapped", () => {
+  const box = (x, y, w, d) => [at(x, y), at(x + w, y), at(x + w, y + d), at(x, y + d)], houses = [{ building: "w1", outline: box(0, 0, 10, 20) }, { building: "w2", outline: box(10, 0, 10, 20) }], about = { center, reach: 1000, outlines: new Map([["w1", []]]) }, check = (h) => checkModel({ ...model, houses: h }, "old-hall.json", about).join("; ");
+  assert.equal(check(houses), "");
+  assert.match(check([{ ...houses[0], building: "w3" }]), /stands in for/);
+  assert.match(check([houses[1]]), /must include w1/);
+  // Two flat roofs, 12 and 18 m above the spot.
+  const roofs = [[-100, 120, -100], [0, 120, -100], [0, 120, 100], [-100, 120, 100], [0, 180, -100], [100, 180, -100], [100, 180, 100], [0, 180, 100]];
+  const row = { ...model, houses, corners: roofs.flatMap((c, i) => c.map((v, j) => v - (roofs[i - 1]?.[j] ?? 0))), faces: [["#cdc3b1", "stone", 0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]] };
+  const scene = { buildings: [], models: [placeModel(row, center, () => 5)] }, solids = solidsOf(scene, () => 5);
+  assert.deepEqual(solids.map((s) => [s.id, s.high]), [["w1", 17], ["w2", 23]]);
+  const down = (x, y) => pick(new THREE.Ray(new THREE.Vector3(x, 100, -y), new THREE.Vector3(0, -1, 0)), solids)?.id;
+  assert.deepEqual([down(5, 5), down(15, 5), down(25, 5)], ["w1", "w2", undefined]);
+  assert.deepEqual([...outlinesOf(scene).keys()], ["w1", "w2"]);
+  const plain = placeModel(model, center, () => 5);
+  assert.ok(!("houses" in plain), "a model without houses is placed as before");
+});
+
 test("a house inside a hollow model can be tapped, and so can the model itself", () => {
   // A wall along the south and the west, 10 m high, whose rough outline takes in a house of 6 m.
   const wall = (x0, y0, x1, y1) => [[x0, 0, y0], [x1, 0, y1], [x1, 100, y1], [x0, 100, y0]], corners = [...wall(-500, -500, 500, -500), ...wall(-500, -500, -500, 500)], last = [0, 0, 0];
@@ -119,6 +136,15 @@ test("a house inside a hollow model can be tapped, and so can the model itself",
   assert.equal(tap({ ...l, hollow: undefined }, -15, 6, 15), "w9", "without it, the whole outline counts");
   assert.equal(tap(l, 0, 5, 40), "w9");
   assert.equal(tap(l, 20, 0, 20), undefined);
+});
+
+test("a row of drawn fronts gives the tap to the building right behind it", () => {
+  // A front 10 m high that stands 30 cm before the south wall of a house, and goes on past it and around a corner.
+  const last = [0, 0, 0], corners = [[-500, 0, -403], [500, 0, -403], [500, 100, -403], [-500, 100, -403], [-500, 0, -600], [-500, 100, -600]].flatMap((c) => c.map((v, j) => { const d = v - last[j]; last[j] = v; return d; })), row = { ...model, building: "w9", hollow: true, open: true, at: at(0, 0), corners, faces: [["#cdc3b1", "plain", 0, 1, 2, 0, 2, 3, 4, 0, 3, 4, 3, 5]] };
+  const tap = (m, x) => pick(new THREE.Ray(new THREE.Vector3(x, 5, 100), new THREE.Vector3(0, 0, -1)), solidsOf({ buildings: [["w2", 20, -40, -80, 40, -80, 40, -40, -40, -40]], models: [placeModel(m, center, () => 0)] }, () => 0), () => 0)?.id;
+  assert.equal(tap(row, 0), "w2");
+  assert.equal(tap({ ...row, open: undefined }, 0), "w9", "a hollow model that isn't a front keeps its own taps");
+  assert.equal(tap(row, 40), "w9", "where no building stands behind it, the front itself opens");
 });
 
 test("sections drawn from Google's pictures are left out, with the rest of that building's sections", () => {

@@ -89,7 +89,7 @@ const NEAR = 2.5, SAME = 1, EVERY = 4, ALONG = 24, CELL = 64;
  * Finds what the map has along a line. Gives numbers: twice a street's own, plus one if it runs the other way. Streets that lie on top of each other are
  * all found, and so are short ones in the middle. One that only leaves from the line, such as a slip road, isn't. If none of them is at some spot, the line isn't that street, and it finds none.
  */
-function finderOf(streets, p) {
+export function finderOf(streets, p) {
   const grid = new Map(), lengths = streets.map(() => 0);
   streets.forEach((w, n) => {
     const line = w.geometry.map((q) => q && p.to(q));

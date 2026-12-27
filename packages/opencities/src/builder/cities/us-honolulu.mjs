@@ -1,7 +1,7 @@
 import { overturePieces } from "../overture.mjs";
 import { unmapped } from "../rio.mjs";
 import { getBytes } from "../net.mjs";
-import { speciesShape } from "../../engine/tree-shapes.mjs";
+import { speciesShape } from "../plants.mjs";
 
 // Honolulu climbs from the beach into the Koʻolau Range, which goes on past the map's edge. The map lacks most houses in neighborhoods such as Kaimukī.
 export default {

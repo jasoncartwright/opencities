@@ -91,7 +91,7 @@ export const vertexShader = /* glsl */ `
     }
     // The underside of a broad skirt fills the view up close, not from across the street.
     float shape = shapeOf();
-    if (vBough.w < 0.0 && (shape == 11.0 || shape >= 13.0)) {
+    if (vBough.w < 0.0 && (shape == 11.0 || shape == 13.0 || shape == 14.0)) {
       float street = smoothstep(15.0, 42.0, distance(cameraPosition, vec3(aTree.x, aGround.x, aTree.y)));
       #ifdef MIDDLE
       n.y -= (1.0 - street) * 0.29;
@@ -110,6 +110,22 @@ const fragmentShader = /* glsl */ `
   varying vec2 vTwig;
   varying vec4 vBough;
   flat varying vec2 vBand;
+  /** One spray of cherry flowers, five petals each. From across the street it is a ragged cushion instead, or the petals would flicker. */
+  float flowers(float wide, out vec3 tint) {
+    vec2 at = (fract(vTwig * 4.0) - 0.0625) / 0.875, q = at * 10.0, cell = floor(q);
+    float own = floor(vBough.z * 97.0), away = length(at - 0.5) * 2.0, small = smoothstep(0.2, 0.6, wide * 45.7);
+    vec3 key = vec3(cell, own);
+    vec2 p = fract(q) - 0.5 + 0.24 * (vec2(hash(key + 3.0), hash(key + 9.0)) - 0.5);
+    float turn = atan(p.y, p.x) + 6.28 * hash(key + 5.0), r = length(p), petal = 0.46 * (0.7 + 0.3 * abs(cos(turn * 2.5)));
+    float edge = clamp(wide * 45.7, 0.02, 0.3);
+    float one = (1.0 - smoothstep(petal - edge, petal + edge, r)) * float(hash(key) < 1.3 - 0.75 * away);
+    float all = 1.0 - smoothstep(-0.1, 0.1, away - 0.5 - 0.5 * noise(vec3(at * 4.0, own)));
+    float shade = 0.86 + 0.24 * hash(key + 1.0), light = 0.72 + 0.28 * clamp(vBough.x, 0.0, 1.2);
+    // A Kanzan's flower is full of petals, so its middle is hardly darker.
+    vec3 flower = mix(is(16.0) ? vec3(0.88, 0.84, 0.88) : vec3(0.78, 0.42, 0.5), vec3(is(16.0) ? 1.12 : 1.0), smoothstep(0.05, 0.2, r)) * shade;
+    tint = mix(flower, vec3(0.93), small) * light;
+    return mix(one, all, small);
+  }
   void main() {
     vec3 dx = dFdx(vPos), dy = dFdy(vPos);
     vec2 ux = dFdx(vTwig), uy = dFdy(vTwig);
@@ -118,7 +134,18 @@ const fragmentShader = /* glsl */ `
     vec3 up = normalize(dx * uy.x - dy * ux.x) * turn;
     float alpha = 1.0, through = 0.0;
     vec3 tint, slope;
-    if (vLeaf > 0.5) {
+    // A cherry's sprays carry flowers instead of leaves, more of them as it comes out.
+    if (vLeaf > 0.5 && vShape > 14.5 && fract(vBough.z * 57.3) < uBloom) {
+      flowering = 1.0;
+      alpha = flowers(max(length(ux), length(uy)), tint);
+      #ifdef COVER
+      if (alpha <= 0.0) discard;
+      #else
+      if (alpha < 0.5) discard;
+      #endif
+      slope = vec3(0.502);
+      through = 0.35 * pow(max(0.0, dot(normalize(vPos - cameraPosition), uSun)), 3.0);
+    } else if (vLeaf > 0.5) {
       float size = float(textureSize(uTwigs, 0).x);
       float lod = clamp(log2(size * max(length(ux), length(uy))), 0.0, log2(size / 32.0));
       vec4 twig = textureLod(uTwigs, vTwig, lod);

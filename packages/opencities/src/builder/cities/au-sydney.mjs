@@ -1,4 +1,4 @@
-import { shapeOf } from "../../engine/tree-shapes.mjs";
+import { shapeOf } from "../plants.mjs";
 import { AUSTRALIA, australiaGround } from "../australia.mjs";
 import { getJson } from "../net.mjs";
 
