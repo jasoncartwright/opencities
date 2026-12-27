@@ -1,0 +1,34 @@
+// Tidies the streets at the ends of the Thames bridges, after `npm run roads -- places/gb/london`:
+//   node site/scripts/art/thames-ends.mjs places/gb/london
+// Then run `npm run road-facts` for London again. It can run twice without doing anything twice.
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const file = join(process.argv[2], "scene.json"), scene = JSON.parse(readFileSync(file, "utf8"));
+const NEAR = 150, PIECE = 4;
+const isModel = (_, i) => scene.deckPaths?.[i] === "model";
+const ends = scene.decks.filter(isModel).flatMap((d) => [d.slice(1, 3), d.slice(-3, -1)]);
+
+// The low wall beside a raised street comes in pieces of up to 12 m, and each is left out where its middle meets another street. Where streets fan out from a bridge, long pieces reached across a lane. With a point every 4 m the pieces are short enough to stop beside it.
+scene.decks = scene.decks.map((deck, i) => {
+  if (scene.deckPaths?.[i] || deck[0] < 2) return deck;
+  const line = deck.slice(0, 4);
+  for (let j = 4; j < deck.length; j += 3) {
+    const a = deck.slice(j - 3, j), b = deck.slice(j, j + 3), pieces = Math.ceil((Math.hypot(a[0] - b[0], a[1] - b[1]) - 1.5) / 2 / PIECE);
+    for (let k = 1; k < pieces; k++) {
+      const [x, y, up] = a.map((v, c) => v + ((b[c] - v) * k) / pieces);
+      if (ends.some(([u, v]) => Math.hypot(u - x, v - y) < NEAR * 2)) line.push(Math.round(x), Math.round(y), Math.round(up * 10) / 10);
+    }
+    line.push(...b);
+  }
+  return line;
+});
+
+// North of Blackfriars Bridge the road splits in two before the junction. The map has nothing between the two sides, so people fell through there.
+const island = [17.5, 2726, 1307, 28.1, 2723, 1327, 27.3];
+if (!scene.decks.some((d) => String(d) === String(island))) {
+  scene.deckPaths = { ...scene.deckPaths, [scene.decks.length]: "walk" };
+  scene.decks.push(island);
+  scene.deckColors?.push("");
+}
+writeFileSync(file, JSON.stringify(scene));
