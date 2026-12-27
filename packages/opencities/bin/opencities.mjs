@@ -98,6 +98,8 @@ async function create(query) {
   // A small town may still be a college town, which only the map can say.
   const maybe = place.kind === "city" && !rule.ok;
   if (!rule.ok && !maybe && !values.approved) throw new Error(rule.why);
+  // Protected country that isn't a national park, such as the Causeway Coast, is built like one once a maintainer has agreed.
+  if (place.kind === "other" && values.approved) place.kind = "park";
   say(`${place.name}, ${place.country}. Reading the map, which can take a few minutes for a big city...`);
   const near = halfOf(reach), dLat = near / 111320, dLon = dLat / Math.cos((center[0] * Math.PI) / 180);
   const box = [center[0] - dLat, center[1] - dLon, center[0] + dLat, center[1] + dLon], own = await cityTrees(center, box, false, say).catch((e) => (say(`The city's list of trees couldn't be read: ${e.message}`), null));

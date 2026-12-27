@@ -7,6 +7,8 @@ import { SAO_PAULO_PHOTO } from "./cbers.mjs";
 import { DALLAS, DALLAS_DAY, DALLAS_PHOTO, dallasPhoto } from "./dallas.mjs";
 import { CANYON, CANYON_CURVE, CANYON_DAY, CANYON_PHOTO, canyonPhoto } from "./canyon.mjs";
 import { capePhoto } from "./capetown.mjs";
+import { belfastPhoto } from "./belfast.mjs";
+import { CAUSEWAY, CAUSEWAY_PHOTO } from "./causeway.mjs";
 import { DUBLIN, DUBLIN_PHOTO, dublinPhoto } from "./dublin.mjs";
 import { METERS } from "./geo.mjs";
 import { FUJI, FUJI_PHOTO, fujiPhoto } from "./japan.mjs";
@@ -246,6 +248,8 @@ export const PHOTOS = {
     at: satellite(["S2B_MSIL2A_20260625T113319_R080_T30UVG_20260625T141327", "S2B_MSIL2A_20260625T113319_R080_T30VVH_20260625T141327"], { range: "1000,4000", gamma: 1.6 }),
     source: { name: "Contains modified Copernicus Sentinel data 2026", license: "Copernicus Sentinel data terms (free, full and open)", url: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice" },
   },
+  // The Causeway Coast from a plane, about 200 m inland, and the rest from a satellite. July 13, 2025 had no clouds, and the fields were green.
+  causeway: { country: "gb", area: CAUSEWAY, fine: true, roads: true, read: belfastPhoto(satellite(["S2B_MSIL2A_20250713T114349_R123_T29UPB_20250713T134456"], { range: "1000,4000", gamma: 1.6 })), source: CAUSEWAY_PHOTO },
   // Only around Exmoor. June 23, 2020 had no clouds, the fields were green and the heather was dark. In a dry August the fields are brown.
   exmoor: {
     country: "gb", area: [51.0, -3.9, 51.3, -3.4],
