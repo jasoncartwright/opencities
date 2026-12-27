@@ -77,7 +77,7 @@ function draw({ sides, cuts }) {
 }
 const full = draw({ sides: [10, 7, 4, 3], cuts: [5, 7, 4, 2] }), small = draw({ sides: [6, 4, 3, 0], cuts: [3, 4, 2, 1] }), far = draw({ sides: [4, 3, 0, 0], cuts: [1, 2, 1, 1] });
 console.log(`${TREES.length} trees along ${LONG.toFixed(0)} m. ${full.count().toLocaleString("en")} triangles, ${small.count().toLocaleString("en")} on a phone`);
-await putPainted(folder, { id: "the-dark-hedges", name: "The Dark Hedges", building: "r6577233", at: map.spot(AT), by: "jasoncartwright", open: true, source: "https://www.openstreetmap.org/relation/6577233", license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/dark-hedges.mjs. The road and the length of the rows come from OpenStreetMap. Where each tree stands, its height and its branches are made up, after photos on Wikimedia Commons." }, { full, small, light: lightOf(far) });
+await putPainted(folder, { id: "the-dark-hedges", name: "The Dark Hedges", building: "r6577233", at: map.spot(AT), by: "jasoncartwright", credit: "OpenStreetMap contributors", open: true, source: "https://www.openstreetmap.org/relation/6577233", license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/dark-hedges.mjs. The road and the length of the rows come from OpenStreetMap. Where each tree stands, its height and its branches are made up, after photos on Wikimedia Commons." }, { full, small, light: lightOf(far) });
 
 writeFileSync(file, Buffer.from(Int16Array.from(planted.flat()).buffer));
 console.log(`${TREES.length} crowns, beside ${others.length.toLocaleString("en")} other trees`);

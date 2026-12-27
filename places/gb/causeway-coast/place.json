@@ -125,6 +125,7 @@
   "relief": 136,
   "built": "2026-12-27",
   "added": "2026-12-27",
+  "private": ["w307185956", "w626033388"],
   "view": {
     "at": [
       55.2409,
@@ -175,7 +176,7 @@
       "used": "Bare ground along the coast, heights and shapes of roofs, and the shapes of the cliffs, the Giant's Causeway and other landmarks"
     },
     {
-      "name": "jasoncartwright",
+      "name": "OpenStreetMap contributors",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/relation/6577233",
       "used": "Shape of The Dark Hedges"
