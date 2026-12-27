@@ -125,6 +125,29 @@
   "relief": 136,
   "built": "2026-12-27",
   "added": "2026-12-27",
+  "view": {
+    "at": [
+      55.2411,
+      -6.5122
+    ],
+    "facing": 155,
+    "distance": 420,
+    "rise": 0.24
+  },
+  "walk": {
+    "at": [
+      55.24009,
+      -6.51121
+    ],
+    "facing": 340
+  },
+  "landmarks": [
+    {"id":"w177043247","name":"Giant's Causeway","wikidata":"Q106187","names":{"zh":"巨人堤道","es":"Calzada del Gigante","fr":"Chaussée des Géants","ja":"ジャイアンツ・コーズウェー","de":"Giant’s Causeway","pt":"Calçada dos Gigantes","it":"Selciato del gigante","ko":"자이언트 코즈웨이","hi":"दैत्य सेतुक","pl":"Grobla Olbrzyma","ru":"Мостовая гигантов","he":"סוללת הענק","fi":"Giant’s Causeway","ar":"ممر العمالقة","id":"Giant's Causeway","tr":"Devler Kaldırımı","vi":"Giant's Causeway","th":"ไจอันตส์คอสเวย์"}},
+    {"id":"w439002546","name":"Dunluce Castle","wikidata":"Q1266167","names":{"zh":"鄧路斯城堡","es":"Castillo de Dunluce","fr":"Château de Dunluce","ja":"ダンルース城","de":"Dunluce Castle","pt":"Castelo de Dunluce","it":"Castello di Dunluce","ru":"Замок Данлюс","fi":"Dunlucen linna","ar":"قلعة دونلوس","tr":"Dunluce Kalesi"}},
+    {"id":"w28524490","name":"Carrick-a-Rede Rope Bridge","wikidata":"Q473467","names":{"es":"Carrick-a-rede rope bridge","fr":"Pont en cordon de Carrick-a-Rede","ja":"キャリック・ア・リード","de":"Carrick-a-Rede","pt":"Ponte de corda de Carrick-a-rede","it":"Ponte di corda di Carrick-a-Rede","id":"Jembatan tali Carrick-a-Rede"}},
+    {"id":"r6577233","name":"The Dark Hedges","wikidata":"Q28842723","names":{"es":"Dark Hedges","de":"Buchenallee Dark Hedges","pt":"Dark Hedges","ru":"Dark Hedges","ar":"دارك هجز","id":"Dark Hedges","vi":"Dark Hedges"}},
+    {"id":"w177041929","name":"Old Bushmills Distillery","wikidata":"Q268267","names":{"es":"Old Bushmills Distillery","fr":"Bushmills","ja":"ブッシュミルズ蒸留所","de":"Old Bushmills","it":"Old Bushmills Distillery","ru":"Old Bushmills Distillery","he":"בושמילס","fi":"Old Bushmills","ar":"معمل تقطير بوشملز القديم","tr":"Old Bushmills Distillery"}}
+  ],
   "sources": [
     {
       "name": "OpenStreetMap contributors",
@@ -159,6 +182,13 @@
       "used": "Bare ground away from the coast"
     },
     {
+      "name": "Land & Property Services, OSNI Open Data: River Basin LIDAR 2010 and 10 m DTM, edited by OpenCities",
+      "license": "OGL-UK-3.0",
+      "url": "https://www.opendatani.gov.uk/dataset/osni-open-data-river-basin-lidar-2010-dtms-and-dsms",
+      "notice": "Contains public sector information licensed under the terms of the Open Government Licence v3.0.",
+      "used": "Bare ground away from the coast"
+    },
+    {
       "name": "jasoncartwright",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/relation/6577233",
@@ -170,28 +200,5 @@
       "url": "https://www.arcgis.com/home/item.html?id=9c0fd3d15cfd446a9678cd6ea4d54dc7",
       "used": "Aerial photos"
     }
-  ],
-  "view": {
-    "at": [
-      55.2411,
-      -6.5122
-    ],
-    "facing": 155,
-    "distance": 420,
-    "rise": 0.24
-  },
-  "walk": {
-    "at": [
-      55.24009,
-      -6.51121
-    ],
-    "facing": 340
-  },
-  "landmarks": [
-    {"id":"w177043247","name":"Giant's Causeway","wikidata":"Q106187","names":{"zh":"巨人堤道","es":"Calzada del Gigante","fr":"Chaussée des Géants","ja":"ジャイアンツ・コーズウェー","de":"Giant’s Causeway","pt":"Calçada dos Gigantes","it":"Selciato del gigante","ko":"자이언트 코즈웨이","hi":"दैत्य सेतुक","pl":"Grobla Olbrzyma","ru":"Мостовая гигантов","he":"סוללת הענק","fi":"Giant’s Causeway","ar":"ممر العمالقة","id":"Giant's Causeway","tr":"Devler Kaldırımı","vi":"Giant's Causeway","th":"ไจอันตส์คอสเวย์"}},
-    {"id":"w439002546","name":"Dunluce Castle","wikidata":"Q1266167","names":{"zh":"鄧路斯城堡","es":"Castillo de Dunluce","fr":"Château de Dunluce","ja":"ダンルース城","de":"Dunluce Castle","pt":"Castelo de Dunluce","it":"Castello di Dunluce","ru":"Замок Данлюс","fi":"Dunlucen linna","ar":"قلعة دونلوس","tr":"Dunluce Kalesi"}},
-    {"id":"w28524490","name":"Carrick-a-Rede Rope Bridge","wikidata":"Q473467","names":{"es":"Carrick-a-rede rope bridge","fr":"Pont en cordon de Carrick-a-Rede","ja":"キャリック・ア・リード","de":"Carrick-a-Rede","pt":"Ponte de corda de Carrick-a-rede","it":"Ponte di corda di Carrick-a-Rede","id":"Jembatan tali Carrick-a-Rede"}},
-    {"id":"r6577233","name":"The Dark Hedges","wikidata":"Q28842723","names":{"es":"Dark Hedges","de":"Buchenallee Dark Hedges","pt":"Dark Hedges","ru":"Dark Hedges","ar":"دارك هجز","id":"Dark Hedges","vi":"Dark Hedges"}},
-    {"id":"w177041929","name":"Old Bushmills Distillery","wikidata":"Q268267","names":{"es":"Old Bushmills Distillery","fr":"Bushmills","ja":"ブッシュミルズ蒸留所","de":"Old Bushmills","it":"Old Bushmills Distillery","ru":"Old Bushmills Distillery","he":"בושמילס","fi":"Old Bushmills","ar":"معمل تقطير بوشملز القديم","tr":"Old Bushmills Distillery"}}
   ]
 }

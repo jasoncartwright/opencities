@@ -47,7 +47,7 @@ function truth(i, j) {
     const deep = under([x, y]);
     if (h !== null && deep > 0) { let least = h; for (let a = -3; a <= 3; a += 1.5) for (let b = -3; b <= 3; b += 1.5) least = min(least, scanAt(x + a, y + b) ?? least); h = h + (least - 0.8 - h) * min(1, deep / 3); }
     // The map's shore often runs through the middle of a cliff. The ground comes down to it evenly there, or its edge would look like teeth.
-    h = h === null ? null : max(0, min(h, toShore(x, y) * 4));
+    if (h !== null) { const away = toShore(x, y); h = max(0, away < SIDE ? min(h, (away * 4) / (1 - away / SIDE)) : h); }
   }
   kept.set(key, h);
   return h;

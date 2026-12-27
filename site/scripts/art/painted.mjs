@@ -80,11 +80,11 @@ export async function lightSkin({ heights, wide, cell, low }, colorAt, { most = 
   return { corners: corners.flatMap((c, i) => (i ? c.map((v, j) => v - corners[i - 1][j]) : c)), faces: [...groups].map(([c, f]) => [c, "plain", ...f]) };
 }
 
-/** A painted shape as a light version, corner for corner, for one that was drawn simply enough already. */
+/** A painted shape as a light version, corner for corner, for one that was drawn simply enough already. Its corners count north where the detailed shape counts south. */
 export function lightOf({ sets }, colors = 24) {
   const color = [], name = new Map(), corners = [], drawn = [];
   for (const s of sets.values()) for (let i = 0; i < s.position.length; i += 9) {
-    const three = [0, 3, 6].map((j) => { const c = [round(s.position[i + j] * 10), round(s.position[i + j + 1] * 10), round(s.position[i + j + 2] * 10)], key = c.join(); if (!name.has(key)) { name.set(key, corners.length); corners.push(c); } return name.get(key); });
+    const three = [0, 3, 6].map((j) => { const c = [round(s.position[i + j] * 10), round(s.position[i + j + 1] * 10), round(-s.position[i + j + 2] * 10)], key = c.join(); if (!name.has(key)) { name.set(key, corners.length); corners.push(c); } return name.get(key); });
     if (new Set(three).size === 3) { drawn.push(three); color.push(...[0, 1, 2].map((j) => (s.color[i + j] + s.color[i + 3 + j] + s.color[i + 6 + j]) / 3)); }
   }
   const palette = fewColors(color, colors), groups = new Map();
