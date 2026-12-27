@@ -54,6 +54,19 @@ export function skyUniforms() {
 
 /** Only the main view paints the dome. Adjacent cities borrow its uniforms. */
 export function skyPictures() {
+  let works: boolean | undefined;
+  /** Whether the graphics chip can really draw the sky's pictures. Some say they can and don't. */
+  const check = (renderer: THREE.WebGLRenderer) => {
+    if (works !== undefined) return works;
+    if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) return (works = false);
+    const small = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }), was = renderer.getRenderTarget(), gl = renderer.getContext();
+    renderer.setRenderTarget(small);
+    works = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    renderer.setRenderTarget(was);
+    small.dispose();
+    if (!works) console.warn("Half-float sky target unavailable; keeping the gradient.");
+    return works;
+  };
   const uniforms = skyUniforms();
   let hour: Time = "afternoon", started = false, closed = false;
   let pictures: ReturnType<typeof import("./heaven.ts").heaven> | undefined;
@@ -65,13 +78,13 @@ export function skyPictures() {
     uniforms.uDome.value = uniforms.uNextDome.value = null;
   }
   return {
-    uniforms,
+    uniforms, check,
     set(t: Time) { hour = t; },
     update(renderer: THREE.WebGLRenderer, dt: number, latitude: number, still: boolean, wake: () => void) {
       if (pictures) return pictures.update(hour, dt, latitude);
       if (started || closed) return;
       started = true;
-      if (!renderer.extensions.has("EXT_color_buffer_float") && !renderer.extensions.has("EXT_color_buffer_half_float")) return;
+      if (!check(renderer)) return;
       renderer.domElement.addEventListener("webglcontextrestored", reset);
       void import("./heaven.ts").then(({ heaven }) => {
         if (closed || pictures) return;
