@@ -1,0 +1,179 @@
+{
+ "id": "w147969007",
+ "name": "London Blackfriars Railway Station",
+ "by": "jasoncartwright",
+ "shapeSources": [
+  "https://www.openstreetmap.org/way/147969007",
+  "https://environment.data.gov.uk/survey"
+ ],
+ "notes": "Plain blocks on purpose, because the design is recent. The outline is OpenStreetMap's, and the heights of the roofs are from the Environment Agency's laser scan. The roof over the river is part of the railway bridge's model, at its measured height. The colors are estimated.",
+ "sections": [
+  {
+   "outline": [
+    [
+     51.5111733,
+     -0.1034626
+    ],
+    [
+     51.5115146,
+     -0.1034494
+    ],
+    [
+     51.5115174,
+     -0.103637
+    ],
+    [
+     51.5111761,
+     -0.1036502
+    ]
+   ],
+   "windows": "glass",
+   "wall": "#c9cbca",
+   "top": 13.1,
+   "roofColor": "#bfc3c5"
+  },
+  {
+   "outline": [
+    [
+     51.511281,
+     -0.1028521
+    ],
+    [
+     51.5116132,
+     -0.1028392
+    ],
+    [
+     51.5116191,
+     -0.1032288
+    ],
+    [
+     51.5112868,
+     -0.1032416
+    ]
+   ],
+   "windows": "glass",
+   "wall": "#c9cbca",
+   "top": 13.3,
+   "roofColor": "#bfc3c5"
+  },
+  {
+   "outline": [
+    [
+     51.5116132,
+     -0.1028392
+    ],
+    [
+     51.5116402,
+     -0.1028382
+    ],
+    [
+     51.5116397,
+     -0.1028093
+    ],
+    [
+     51.5117924,
+     -0.1028034
+    ],
+    [
+     51.5117965,
+     -0.1030775
+    ],
+    [
+     51.5117339,
+     -0.1030944
+    ],
+    [
+     51.511708,
+     -0.1031676
+    ],
+    [
+     51.5117091,
+     -0.1032397
+    ],
+    [
+     51.5116191,
+     -0.1032288
+    ]
+   ],
+   "windows": "glass",
+   "wall": "#c9cbca",
+   "top": 16.5,
+   "roofColor": "#bfc3c5"
+  },
+  {
+   "outline": [
+    [
+     51.5085421,
+     -0.1035673
+    ],
+    [
+     51.508587,
+     -0.1035656
+    ],
+    [
+     51.5085886,
+     -0.1036781
+    ],
+    [
+     51.5085437,
+     -0.1036799
+    ]
+   ],
+   "base": 8,
+   "top": 13,
+   "windows": "none",
+   "wall": "#c4c7c8",
+   "roofColor": "#bfc3c5"
+  },
+  {
+   "outline": [
+    [
+     51.5085321,
+     -0.1029007
+    ],
+    [
+     51.508577,
+     -0.102899
+    ],
+    [
+     51.5085788,
+     -0.1030216
+    ],
+    [
+     51.5085339,
+     -0.1030234
+    ]
+   ],
+   "base": 8,
+   "top": 13,
+   "windows": "none",
+   "wall": "#c4c7c8",
+   "roofColor": "#bfc3c5"
+  },
+  {
+   "outline": [
+    [
+     51.5107781,
+     -0.1028715
+    ],
+    [
+     51.511272,
+     -0.1028524
+    ],
+    [
+     51.511273,
+     -0.1029188
+    ],
+    [
+     51.510779,
+     -0.1029379
+    ]
+   ],
+   "base": 7.4,
+   "top": 9.3,
+   "windows": "none",
+   "wall": "#c4c7c8",
+   "roofColor": "#bfc3c5"
+  }
+ ]
+}
