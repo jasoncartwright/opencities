@@ -175,20 +175,6 @@
       "used": "Bare ground along the coast, heights and shapes of roofs, and the shapes of the cliffs, the Giant's Causeway and other landmarks"
     },
     {
-      "name": "Land & Property Services, OSNI Open Data: River Basin LIDAR 2010 and 10 m DTM, edited by OpenCities",
-      "license": "OGL-UK-3.0",
-      "url": "https://www.opendatani.gov.uk/dataset/osni-open-data-river-basin-lidar-2010-dtms-and-dsms",
-      "notice": "Contains public sector information licensed under the terms of the Open Government Licence v3.0.",
-      "used": "Bare ground away from the coast"
-    },
-    {
-      "name": "Land & Property Services, OSNI Open Data: River Basin LIDAR 2010 and 10 m DTM, edited by OpenCities",
-      "license": "OGL-UK-3.0",
-      "url": "https://www.opendatani.gov.uk/dataset/osni-open-data-river-basin-lidar-2010-dtms-and-dsms",
-      "notice": "Contains public sector information licensed under the terms of the Open Government Licence v3.0.",
-      "used": "Bare ground away from the coast"
-    },
-    {
       "name": "jasoncartwright",
       "license": "ODbL-1.0",
       "url": "https://www.openstreetmap.org/relation/6577233",

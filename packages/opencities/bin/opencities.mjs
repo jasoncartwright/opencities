@@ -177,7 +177,7 @@ async function create(query) {
       ...(rivers ? [rivers.source] : []),
       ...(map.greenery?.plots ? [greeneryIn(center).source] : []),
       // Projects that contributed models came from stay credited.
-      ...(old?.sources ?? []).filter((s) => s.url !== records?.source.url && models.some((m) => m.source.startsWith(s.url))),
+      ...(old?.sources ?? []).filter((s) => s.url !== records?.source.url && s.url !== surveyor?.url && models.some((m) => m.source.startsWith(s.url))),
       ...(photos ? [{ ...aerial.source, used: canopy && !own?.whole ? "Aerial photos, and where trees stand in parks" : "Aerial photos" }] : []),
       ...(photos && aerial.pathsSource ? [aerial.pathsSource] : []),
     ],
