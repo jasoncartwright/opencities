@@ -23,7 +23,7 @@ import { layOut, levels, ROADS } from "./roads.mjs";
 import { BEACHES, sandIn } from "./sand.mjs";
 import { heightOf, isRuin, number, ROOFS, rowOf, solemn, STONE, underside } from "./sections.mjs";
 import { cut, slits, piecesOf, roofRow, sharedWalls } from "./mansard.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "./models.mjs";
+import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "./models.mjs";
 import { clip, clipLine, join, landFrom } from "./shapes.mjs";
 import { spreadsTrees } from "./records.mjs";
 import { onRoads, standing, within } from "./standing.mjs";
@@ -35,6 +35,8 @@ const LAWNS = 12000;
 export const fewLawns = (list, others = 0) => (list.length + others <= LAWNS ? list : list.filter((r) => area(r) > Math.hypot(...[0, 1].map((k) => r.reduce((s, q) => s + q[k], 0) / r.length)) / 20));
 
 const BOAT = /^(boat|houseboat|ship)$/;
+/** What the map says about named bridges that are closed to cars, for `bridgesIn`. */
+export const CLOSED = ['way["highway"~"^(service|footway|cycleway)$"]["bridge"]["name"]', 'way["man_made"="bridge"]["name"]'];
 const PATHS = { path: 1.6, footway: 1.6, track: 2.6, cycleway: 2 };
 /** The most buildings a map draws. Past this, the smallest ones far from the center are left out. */
 export const MOST = 26000;
@@ -66,7 +68,7 @@ export async function readMap(center, reach, kind, { trees = true, extract, lush
   const questions = [
     ['way["building"]', 'relation["building"]'],
     ['way["building:part"]', 'relation["building:part"]'],
-    [`way["highway"~"^(${roads})$"]`, ...(paths ? crossings : ['way["highway"~"^(service|footway|cycleway)$"]["bridge"]["name"]', 'way["man_made"="bridge"]["name"]'])],
+    [`way["highway"~"^(${roads})$"]`, ...(paths ? crossings : CLOSED)],
     ['way["natural"~"^(water|wood|coastline)$"]', 'relation["natural"~"^(water|wood)$"]', 'way["landuse"~"^(forest|grass|recreation_ground|cemetery|meadow)$"]', 'relation["landuse"~"^(forest|cemetery)$"]', 'way["leisure"~"^(park|golf_course|garden|pitch|stadium|swimming_pool)$"]', 'relation["leisure"~"^(park|golf_course|garden|stadium)$"]', 'way["man_made"="pier"]', ...BEACHES, 'way["water"="reflecting_pool"]', 'way["waterway"~"^(river|stream)$"]', ...(kind === "park" ? ['node["waterway"="waterfall"]'] : []), ...(lush ? ['way["natural"~"^(scrub|heath|grassland|shrubbery)$"]', 'relation["natural"~"^(scrub|heath|grassland)$"]'] : []), ...(leafy ? ['way["natural"="scrub"]', 'relation["natural"="scrub"]', 'way["landuse"~"^(allotments|village_green)$"]', 'relation["landuse"~"^(allotments|village_green)$"]'] : [])],
     // Skipped where the city's own list of trees is used.
     ...(trees ? [['node["natural"~"^(tree|peak)$"]', 'way["amenity"~"^(university|college)$"]', 'relation["amenity"~"^(university|college)$"]', 'node["amenity"~"^(university|college)$"]']] : []),
@@ -483,7 +485,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   // Every road's height, worked out from what it crosses.
   const up = groundFrom(hills);
-  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(drivable, { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: heightsAlong(models, p) });
+  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: heightsAlong(models, p) });
   const { roads: paved, decks, banks, posts, deckPaths, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
   // Paths come first in the list.
   oneWay.roads = oneWay.roads.map((i) => i + roads.length);

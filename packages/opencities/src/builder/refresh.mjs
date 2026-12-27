@@ -5,7 +5,7 @@ import { groundFrom } from "./bridges.mjs";
 import { platforms } from "./copenhagen-streets.mjs";
 import { readExtract } from "./extract.mjs";
 import { boxOf, inside, project, simplify } from "./geo.mjs";
-import { heightsAlong, heldBy, isOpen } from "./models.mjs";
+import { heightsAlong, heldBy, isOpen, overModels } from "./models.mjs";
 import { overpass, RECENT } from "./net.mjs";
 import { writeRoadFacts } from "./road-facts.mjs";
 import { layOut, levels, RAILS, railsIn } from "./roads.mjs";
@@ -32,7 +32,7 @@ export async function refreshBeaches(folder, say = () => {}, read = (q) => overp
 export async function refreshRoads(folder, say = () => {}, read) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), scene = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
   if (place.kind !== "city") throw new Error("Only a city's roads can be read again.");
-  const { p, known, models, ask, found } = await readStreets(folder, place, read), ways = found.filter((w) => isOpen(w, known, p) && w.tags.area !== "yes");
+  const { p, known, models, ask, found } = await readStreets(folder, place, read), ways = overModels(found.filter((w) => isOpen(w, known, p) && w.tags.area !== "yes"), models, p);
   // Read here, because the list of cities itself needs this file.
   const { drawsPaths, raisesRails } = await import("./records.mjs"), paths = drawsPaths(place.center);
   if (raisesRails(place.center)) ways.push(...railsIn(await ask(RAILS)));

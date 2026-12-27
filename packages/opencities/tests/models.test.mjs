@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundFrom, knownBridges } from "../src/builder/bridges.mjs";
 import { project, simplify } from "../src/builder/geo.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
+import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
@@ -156,6 +156,15 @@ test("sections drawn from Google's pictures are left out, with the rest of that 
     assert.equal(scene.parts.length, 0);
     assert.deepEqual(scene.buildings.map((b) => b[0]), ["w1"]);
   }
+});
+
+test("a path that stands for a bridge closed to cars follows the line of its model, and still starts on the street", () => {
+  const road = { height: 9, width: 8, ends: [at(-50, 0), at(50, 0)], along: [[...at(-50, 0), 6], [...at(0, 20), 9], [...at(50, 0), 6]] }, path = (points, tags) => ({ type: "way", tags: { highway: "pedestrian", bridge: "yes", ...tags }, geometry: points.map(([x, y]) => p.from([x * 2, y * 2])) });
+  const ways = [path([[62, 2], [0, 24], [-62, 2]], { loose: true }), path([[62, 2], [-62, 2]], {}), path([[62, 40], [-62, 40]], { loose: true })];
+  const [over, street, other] = overModels(ways, [{ road }, {}], p), east = over.geometry.map((q) => Math.round(p.to(q)[0] / 2));
+  assert.deepEqual(east, [62, 50, 0, -50, -62]);
+  assert.equal(over.tags.across, 8);
+  assert.ok(street === ways[1] && other === ways[2], "streets and other bridges stay as the map has them");
 });
 
 test("a bridge's measured heights carry the map's road, and its own piers replace the map's posts", () => {
