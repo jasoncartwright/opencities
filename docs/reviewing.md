@@ -262,6 +262,17 @@ Don't repeat what the command already did:
 
 Never skip these: reading code before it runs, the automatic checks, and one look at the pictures.
 
+## Ask GitHub sparingly
+
+GitHub answers about 5,000 requests an hour for each account, and fewer when many come at once. Every session and script that uses your account shares that. On December 27, 2026, five sessions together asked so much that GitHub refused some of them, and merges had to wait.
+
+- **Don't use `gh run watch`.** It asks every 3 seconds. Look with `gh pr checks NUMBER`, and wait at least a minute between two looks
+- **Use `gh pr view`, `gh pr list` and `gh pr checks` before `gh api repos/...`.** They mostly use a second counter, which is nearly always free
+- **Ask for everything in one request,** such as `gh pr view NUMBER --json title,state,files,comments`, instead of one request for each thing
+- **Read files and history with git:** `git fetch` once, then `git show` and `git log`. That doesn't count
+- **When GitHub refuses,** do something else for 10 minutes. Don't try again in a loop. `gh api rate_limit` shows what is left and costs nothing
+- **A script that waits for something** asks at most once every 30 seconds, and stops after a set time
+
 ## The order of work
 
 The checks themselves are under "Our six principles".

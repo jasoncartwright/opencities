@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { changesOf, privateIn, sharedOf } from "../scripts/findings.mjs";
-import { mergeOf, must } from "../scripts/pull-request.mjs";
+import { mergeOf, must, stateOf, watch } from "../scripts/pull-request.mjs";
 import { thanked, thanksOf } from "../scripts/thank.mjs";
 import { nameOf, withTune } from "../scripts/tune-list.mjs";
 
@@ -64,4 +64,36 @@ test("a thank-you links the work and the certificate, once", () => {
   assert.equal(thanked(by("will", "Yours: https://opencities.dev/contributors/ann/7"), "ann", "7", city), true);
   assert.equal(thanked(by("will", "Yours: https://opencities.dev/contributors/ann/71"), "ann", "7", city), false);
   assert.equal(thanked(by("ann", "Is it contributors/ann/7?"), "ann", "7", city), false);
+});
+const check = (name, status, conclusion = null) => ({ __typename: "CheckRun", name, status, conclusion }), status = (state, context = "Vercel") => ({ __typename: "StatusContext", context, state });
+const answer = (...nodes) => ({ data: { repository: { object: { statusCheckRollup: { contexts: { nodes } } } } } });
+test("GitHub's one answer keeps the deploy apart from the checks", () => {
+  const nothing = { checks: null, deploy: null }, green = check("tests", "COMPLETED", "SUCCESS");
+  for (const none of [undefined, {}, { data: { repository: { object: null } } }, { data: { repository: { object: { statusCheckRollup: null } } } }, answer()]) assert.deepEqual(stateOf(none), nothing);
+  assert.deepEqual(stateOf(answer(green, check("build", "IN_PROGRESS"), status("PENDING"))), nothing);
+  assert.deepEqual(stateOf(answer(green, status("PENDING"))), { checks: [{ name: "tests", result: "success" }], deploy: null });
+  assert.deepEqual(stateOf(answer(check("build", "QUEUED"), status("SUCCESS"))), { checks: null, deploy: "success" });
+  assert.deepEqual(stateOf(answer(check("build", "COMPLETED", "FAILURE"), status("SUCCESS"), status("ERROR", "Vercel 2"))), { checks: [{ name: "build", result: "failure" }], deploy: "error" });
+  assert.equal(stateOf(answer(status("SUCCESS"), status("PENDING", "Vercel 2"))).deploy, null);
+});
+test("GitHub is asked every 30 seconds, and after a refusal only a minute later", async () => {
+  const look = (answers, last) => {
+    let clock = 0; const waits = [], words = [];
+    const w = watch(async () => (answers.length ? answers.shift() : last), { sleep: async (ms) => { waits.push(ms / 1000); clock += ms; }, now: () => clock, say: (m) => words.push(m) });
+    return { ...w, waits, words };
+  };
+  const none = { checks: null, deploy: null }, checks = [{ name: "tests", result: "success" }];
+  // The deploy is known before the checks, and stays as it was first said.
+  const usual = look([none, null, null, { checks: null, deploy: "success" }, { checks, deploy: null }]);
+  assert.equal(await usual.deploy, "success");
+  assert.deepEqual(await usual.checks, checks);
+  assert.deepEqual(usual.waits, [30, 60, 60, 30]);
+  assert.equal(usual.words.length, 1);
+  // Nothing within 8 minutes is said as nothing, never as a pass.
+  const slow = look([], none);
+  assert.equal(await slow.deploy, null); assert.equal(await slow.checks, null);
+  assert.equal(slow.waits.length, 17);
+  const refused = look([], null);
+  assert.equal(await refused.checks, null); assert.equal(await refused.deploy, null);
+  assert.ok(refused.waits.every((s) => s === 60)); assert.equal(refused.words.length, 1);
 });
