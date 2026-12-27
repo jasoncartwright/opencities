@@ -11,7 +11,7 @@ import { lightSkin, painted, putPainted, unitOf } from "./painted.mjs";
 import { around } from "./scan-ground.mjs";
 import { mix } from "./tools.mjs";
 
-const { PI, cos, floor, hypot, max, min, sin } = Math;
+const { PI, cos, floor, hypot, max, min, round, sin } = Math;
 const folder = process.argv[2], only = process.argv[3], read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), map = around(HOME, read("place.json").center), HALF = 160, PITCH = 0.59, PHONE_PITCH = 1.05;
 
 const PARTS = [
@@ -20,7 +20,7 @@ const PARTS = [
   { id: "giants-causeway-middle", name: "Giant's Causeway", building: "w177043247", at: [-60, -70], own: (q) => !inside(q, GRAND) && [MIDDLE, LITTLE, GATE].some((r) => inside(q, r)) },
 ];
 
-/** Whether a column belongs to any part. Past the last ones there is only the shore, a little lower, so their sides go down into it. */
+/** Whether a column belongs to any part. Past the last ones there is only the shore, which lies lower, so their sides go down into it. */
 const drawn = ({ i, j }, pitch) => PARTS.some((p) => p.own([(i + (j & 1) / 2) * pitch, j * pitch * 0.866]));
 /** The same random numbers from 0 to 1 on every run. */
 const roll = (i, j, k = 0) => { const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return v - floor(v); };
@@ -83,10 +83,10 @@ function draw(part, pitch, base, { plain = false } = {}) {
     // A side shows only above the neighbor's own top.
     const side = blend(color, BASALT, 0.5), lichen = s.h > 3 && gold > 0.5 ? 0.45 * (gold - 0.3) : 0;
     corners.forEach((a, k) => {
-      const b = corners[(k + 1) % corners.length], o = a.beyond, beyond = (q) => (o && o.h !== null && o.h >= -0.2 ? topAt(o, q.x, q.y) - (drawn(o, pitch) ? 0 : 0.8) : min(q.h - 0.1, -0.6)), [la, lb] = [beyond(a), beyond(b)];
-      if (max(a.h - la, b.h - lb) < 0.02) return;
+      const b = corners[(k + 1) % corners.length], o = a.beyond, deep = !o || drawn(o, pitch) ? 0 : 1.6, beyond = (q) => (o && o.h !== null && o.h >= -0.2 ? topAt(o, q.x, q.y) - deep : min(q.h - 0.1, -0.6)), [la, lb] = [beyond(a), beyond(b)];
+      if (max(a.h - la, b.h - lb) < 0.004) return;
       const n = unitOf([b.y - a.y, 0, b.x - a.x]), fall = max(a.h - la, b.h - lb), cuts = [0];
-      if (fall > s.joint * 1.4 && !plain) for (let d = s.joint * (0.5 + s.first); d < fall - 0.12; d += s.joint) cuts.push(d);
+      if (fall > s.joint * 1.4 && !plain) for (let d = s.joint * (0.5 + s.first); d < fall - deep - 0.12; d += s.joint) cuts.push(d);
       cuts.push(fall);
       for (let c = 0; c + 1 < cuts.length; c++) {
         const high = (q, l) => max(q.h - cuts[c], min(q.h, l - 0.02)), foot = (q, l) => max(q.h - cuts[c + 1], min(q.h, l - 0.02)), tone = s.shade * (0.82 + 0.3 * roll(s.i + c * 7, s.j, 9)), light = times(blend(side, LICHEN, c ? 0 : lichen), tone), dark = times(side, tone * (cuts.length > 2 ? 0.62 : 0.8)), pa = to(a.x, a.y, high(a, la)), pb = to(b.x, b.y, high(b, lb)), qa = to(a.x, a.y, foot(a, la)), qb = to(b.x, b.y, foot(b, lb));
@@ -99,6 +99,8 @@ function draw(part, pitch, base, { plain = false } = {}) {
 }
 
 const land = map.land(read("scene.json").hills), smooth = grid(points, HALF, 0.8, (kind) => kind === 2, (a, b) => a * 0.6 + b * 0.4, 3);
+// A model's spot is saved to about 10 cm. Counting from the saved spot keeps the parts from drifting apart.
+for (const part of PARTS) part.at = map.from(map.spot(part.at).map((v) => round(v * 1e6) / 1e6));
 for (const part of PARTS) {
   if (only && part.id !== only) continue;
   const base = land(part.at), low = [-60, -150], cell = 0.8, wide = 200, heights = new Float32Array(wide * 315).fill(NaN);

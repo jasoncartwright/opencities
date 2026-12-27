@@ -2,7 +2,6 @@
 // Run with: node site/scripts/art/dark-hedges.mjs places/gb/causeway-coast, after npm run new, which makes trees.bin again.
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { project } from "../../../packages/opencities/src/builder/geo.mjs";
 import { groundOf } from "../../../packages/opencities/src/engine/hills.ts";
 import { ROUND, withShape } from "../../../packages/opencities/src/engine/tree-shapes.mjs";
 import { lightOf, painted, putPainted, unitOf } from "./painted.mjs";
@@ -17,8 +16,8 @@ const ROAD = [[164, -200.5], [80, -108.4], [-66.2, 52.2], [-226, 218.5]], parts 
 const along = (d) => { let i = 0; while (i < parts.length - 1 && d > parts[i]) d -= parts[i++]; const [a, b] = [ROAD[i], ROAD[i + 1]], l = parts[i], u = [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; return { at: [a[0] + u[0] * d, a[1] + u[1] * d], side: [-u[1], u[0]] }; };
 /** The same random numbers from 0 to 1 on every run. */
 const dice = (seed) => { let k = 0; return () => { const v = sin(seed * 127.1 + ++k * 311.7) * 43758.5453; return v - floor(v); }; };
-/** Where the map keeps a spot in trees.bin: half meters east and north of its center. */
-const flat = project(read("place.json").center), half = (x, y) => { const [lat, lon] = map.spot([x, y]); return flat.to({ lat, lon }); };
+/** Where the map keeps a spot in trees.bin: half meters east and north of its center. It keeps only whole ones, so each trunk moves onto one below. */
+const half = (x, y) => [2 * (x + map.offset[0]), 2 * (y + map.offset[1])];
 const plus = (a, b, t = 1) => a.map((v, j) => v + b[j] * t), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // A tree every 12 m or so on each side. About one in ten has fallen in a storm, and left a gap.
@@ -41,7 +40,7 @@ function stemOf(tree) {
 
 const BARK = [126, 121, 110], MOSS = [92, 98, 62];
 /** `sides` around a trunk, a limb, a branch and a twig, and `cuts` along each. */
-function draw({ sides, cuts, road }) {
+function draw({ sides, cuts }) {
   const g = painted(), to = ([x, y, h]) => [x - AT[0], h, -(y - AT[1])];
   const tube = (path, radii, n, tint) => {
     let u = null; const rings = path.map((p, i) => { const t = unitOf(plus(path[min(i + 1, path.length - 1)], path[max(i - 1, 0)], -1)); u = unitOf(u ? plus(u, t, -(u[0] * t[0] + u[1] * t[1] + u[2] * t[2])) : cross(t, Math.abs(t[0]) > 0.7 ? [0, 1, 0] : [1, 0, 0])); const v = cross(t, u); return Array.from({ length: n }, (_, k) => { const a = (k * 2 * PI) / n, out = plus(u.map((w) => w * cos(a)), v, sin(a)); return [plus(p, out, radii[i] * (n > 5 ? 0.88 + 0.24 * noise(p[0] * 1.3 + out[0] * 2, p[1] * 1.3 + out[1] * 2, p[2] * 0.5) : 1)), out]; }); });
@@ -56,12 +55,12 @@ function draw({ sides, cuts, road }) {
         sway = sway.map((v) => -0.55 * v + (r() - 0.5) * 1.1);
         const h = path.at(-1)[2] - tree.up, lift = h > tree.tall * 0.8 ? -0.3 : depth === 1 ? 0.12 : 0, over = depth ? 0.07 : 0;
         d = unitOf([d[0] + sway[0] * bend + tree.road[0] * over, d[1] + sway[1] * bend + tree.road[1] * over, d[2] + sway[2] * bend * 0.6 + lift]);
-        path.push(plus(path.at(-1), d, long / n)); radii.push(thick * (1 - (i / n) * (depth ? 0.45 : 0.16)));
+        path.push(plus(path.at(-1), d, long / n)); radii.push(thick * (1 - (i / n) * (depth ? 0.45 : 0.1)));
       }
-      // The foot of a trunk spreads into its roots, and it swells again where the limbs leave it.
-      if (!depth) { radii[0] = thick * 1.7; if (n > 2) { radii[1] = thick * 1.12; radii[n] = thick * 1.05; } }
+      // The foot of a trunk spreads into its roots.
+      if (!depth) { radii[0] = thick * 1.7; if (n > 2) radii[1] = thick * 1.12; }
       // A trunk narrows into its limbs, or its open end would show as a rim.
-      if (sides[depth]) tube(depth ? path : [...path, plus(path.at(-1), d, 0.35), plus(path.at(-1), d, 0.8)], depth ? radii : [...radii, radii[n] * 0.74, radii[n] * 0.3], sides[depth], tint);
+      if (sides[depth]) tube(depth ? path : [...path, ...[0.3, 0.7, 1.1, 1.4].map((t) => plus(path.at(-1), d, t))], depth ? radii : [...radii, ...[0.92, 0.74, 0.46, 0.15].map((t) => radii[n] * t)], sides[depth], tint);
       if (depth === 3 || !sides[depth + 1]) return;
       const many = depth ? 3 : 4 + floor(r() * 3), turn = r() * 2 * PI;
       for (let k = 0; k < many; k++) {
@@ -72,14 +71,11 @@ function draw({ sides, cuts, road }) {
     };
     // The map draws a plain trunk under every crown. This one goes around it, and so does the middle limb, up into the leaves.
     const fork = 2.9 + r() * 1.7, stem = stemOf(tree); grow([tree.x, tree.y, tree.up - 0.5], [0, 0, 1], fork, max(stem(0).thick * 1.28 + 0.04, 0.58 + r() * 0.22), 0);
-    if (sides[1]) { const rise = [fork - 0.7, fork + 1, 0.31 * tree.crown, 0.42 * tree.crown, 0.5676 * tree.crown, 0.7 * tree.crown].map((h) => [h, stem(h)]); tube(rise.map(([h, { at }]) => [tree.x + at[0], tree.y + at[1], tree.up + h]), rise.map(([, { thick }]) => max(0.05, thick * 1.25 + 0.04)), sides[1], tint); }
+    if (sides[1]) { const rise = [fork - 0.95, fork - 0.4, fork + 1, 0.31 * tree.crown, 0.42 * tree.crown, 0.5676 * tree.crown, 0.7 * tree.crown].map((h) => [h, stem(h)]); tube(rise.map(([h, { at }]) => [tree.x + at[0], tree.y + at[1], tree.up + h]), rise.map(([, { thick }], i) => max(0.05, (thick * 1.25 + 0.04) * (i ? 1 : 0.6))), sides[1], tint); }
   }
-  // The road, with fallen leaves along its edges, a hand's width over the map's ground.
-  const across = [-3.1, -2.5, -1.2, 0, 1.2, 2.5, 3.1], spot = (d, o) => { const { at, side } = along(max(0, min(LONG - 0.01, d))), x = at[0] + side[0] * o, y = at[1] + side[1] * o, far = Math.abs(o), v = (0.86 + 0.3 * noise(x * 0.6, y * 0.6, 3)) * (far < 0.6 ? 1.04 : 1); return [[x - AT[0], land([x, y]) - base + (far > 3 ? 0.02 : 0.1), -(y - AT[1])], [0, 1, 0], (far > 3 ? [104, 98, 66] : far > 2 ? [106, 98, 82] : [112, 111, 108]).map((c) => c * v)]; };
-  for (let d = 0; d < LONG; d += road) for (let i = 0; i + 1 < across.length; i++) { const [a, b, c, e] = [spot(d, across[i]), spot(d, across[i + 1]), spot(d + road, across[i + 1]), spot(d + road, across[i])]; const up = (b[0][0] - a[0][0]) * (c[0][2] - a[0][2]) - (b[0][2] - a[0][2]) * (c[0][0] - a[0][0]) < 0; for (const t of [[a, b, c], [a, c, e]]) g.tri("rock", ...(up ? t : [t[0], t[2], t[1]])); }
   return g;
 }
-const full = draw({ sides: [10, 7, 4, 3], cuts: [5, 7, 4, 2], road: 3 }), small = draw({ sides: [6, 4, 3, 0], cuts: [3, 4, 2, 1], road: 8 }), far = draw({ sides: [4, 3, 0, 0], cuts: [1, 2, 1, 1], road: 40 });
+const full = draw({ sides: [10, 7, 4, 3], cuts: [5, 7, 4, 2] }), small = draw({ sides: [6, 4, 3, 0], cuts: [3, 4, 2, 1] }), far = draw({ sides: [4, 3, 0, 0], cuts: [1, 2, 1, 1] });
 console.log(`${TREES.length} trees along ${LONG.toFixed(0)} m. ${full.count().toLocaleString("en")} triangles, ${small.count().toLocaleString("en")} on a phone`);
 await putPainted(folder, { id: "the-dark-hedges", name: "The Dark Hedges", building: "r6577233", at: map.spot(AT), by: "jasoncartwright", open: true, source: "https://www.openstreetmap.org/relation/6577233", license: "ODbL-1.0", notes: "Drawn in code by site/scripts/art/dark-hedges.mjs. The road and the length of the rows come from OpenStreetMap. Where each tree stands, its height and its branches are made up, after photos on Wikimedia Commons." }, { full, small, light: lightOf(far) });
 

@@ -27,12 +27,14 @@ for s in causeway-ground causeway-shore the-organ giants-causeway dunluce-castle
 ## Walking
 
 - **People start on the map's own ground, not on a model.** When a model stands more than 0.6 m above it there, they are pushed out of its whole outline, 80 m up the cliff. So the ground rises to just under the model at the spot named `START` in `causeway-patches.mjs`. Move `walk` in `place.json` with it.
-- **The site draws the ground in flat triangles,** and the builder reads it more smoothly. The two differ by up to 0.8 m. Whatever has to lie right on it, such as the road through the Dark Hedges, needs `groundOf` from `engine/hills.ts`.
+- **The site draws the ground in flat triangles,** and the builder reads it more smoothly. The two differ by up to 0.8 m. Whatever has to lie right on it needs `groundOf` from `engine/hills.ts`. Don't draw a road of your own on it: even 10 cm above the ground, it hides people's shoes. The Dark Hedges use the map's own road.
 - **A model's edge and the lowered ground under it must not overlap,** or a ditch opens between them, as at Dunluce's bridge. The ground stays true for the first meter and a half, and the model dives into it there.
 
 ## Shapes at the water's edge
 
 - **The map's sea is painted, not deep.** Whatever part of a model lies under it shows through, as stairs and slivers. So `painted.mjs` cuts every shape at the height of the sea.
+- **Two models that meet need the same rounding.** A model's spot is saved to about 10 cm, which opened a gap between the parts of the Causeway. `giants-causeway.mjs` counts from the saved spot instead.
+- The shore under the columns has to lie lower than their feet, not at the scan's own height. Otherwise it stands up between them as pale triangles.
 - A photo taken from above is a smear on a cliff. `coast-ground.mjs` draws bare basalt with upright columns there instead, and keeps the photo's color.
 - **Columns:** the scan gives each stone its own height, and the photo its color. Their six sides and where one ends are made up, because neither shows the joints. The tallest and the wet ones by the sea come out right by themselves.
 
@@ -42,7 +44,7 @@ for s in causeway-ground causeway-shore the-organ giants-causeway dunluce-castle
 
 ## Trees with a shape of their own
 
-- For the Dark Hedges the script draws only trunks and branches. The leaves are the map's own trees at the same spots, so they get real leaves up close and cost nothing extra from afar. The map also draws a plain trunk under each crown, so ours goes around it, and stands exactly on the half meters that `trees.bin` counts in. How wide and how crooked that plain trunk is depends on the tree's place in the list, so ours take the places where it is slim.
+- For the Dark Hedges the script draws only trunks and branches. The leaves are the map's own trees at the same spots, so they get real leaves up close and cost nothing extra from afar. The map also draws a plain trunk under each crown, so ours goes around it, and stands exactly on the half meters that `trees.bin` counts in. `project` already rounds to those, so use `offset` from `around` for anything finer, or a second trunk shows beside ours. How wide and how crooked that plain trunk is depends on the tree's place in the list, so ours take the places where it is slim.
 
 ## Estimated
 
