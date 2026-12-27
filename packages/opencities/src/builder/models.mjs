@@ -50,6 +50,12 @@ export function floorsOver(models, p, decks, paths) {
     const at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
     const along = ([x, y]) => { let best; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))), off = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y); if (!(off >= best?.off)) best = { off, s: at[i] + (at[i + 1] - at[i]) * t, q: a.map((v, j) => v + (b[j] - v) * t) }; } return best; };
     const [from, to] = ends.map(along).sort((a, b) => a.s - b.s), kept = [from.q, ...line.filter((_, i) => at[i] > from.s + 2 && at[i] < to.s - 2), to.q];
+    // The map draws a road 0.8 m wider on each side than it says. A road inside the model that is off the middle, or wider than the real one, would show through the parapet, so it gets as wide as there is room.
+    decks.forEach((d, i) => {
+      if (paths?.[i] === "model") return;
+      const spots = Array.from({ length: (d.length - 1) / 3 }, (_, k) => ({ ...along([d[1 + k * 3], d[2 + k * 3]]), up: d[3 + k * 3] }));
+      if (spots.every((v) => v.off < road.floor && v.s > from.s - 4 && v.s < to.s + 4 && Math.abs(v.up - v.q[2]) < 6)) d[0] = Math.min(d[0], Math.max(3, Math.round((road.floor - 1.6 - Math.max(...spots.map((v) => v.off))) * 10) / 10));
+    });
     paths = { ...paths, [decks.length]: "model" };
     decks.push([road.floor, ...kept.flatMap(([x, y, up]) => [Math.round(x), Math.round(y), Math.round(up * 10) / 10])]);
   }

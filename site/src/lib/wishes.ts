@@ -101,6 +101,17 @@ export async function secretOf(store: Store) {
 /** Whether nobody has started the round in this hour yet. Only the first one who asks hears yes. */
 export const firstThisHour = async ({ store, now }: Pick<Desk, "store" | "now">) => (await store.commit([{ count: `limits/round-${Math.floor(now() / 3_600_000)}`, by: 1, data: { at: now() } }]))?.[0] === 1;
 
+export type Totals = { weekly_subscribers: number; waiting_for_city: number };
+/** Once a day in New York, how many confirmed entries each list has. Two numbers, and nothing about anyone. `send` says whether they arrived. If not, the next round tries again. */
+export async function totals({ store, now }: Pick<Desk, "store" | "now">, send: (day: string, n: Totals) => Promise<boolean>) {
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", dateStyle: "short" }).format(now()), mark = `limits/totals-${day}`;
+  if (!(await store.commit([{ add: mark, data: { at: now() } }]))) return false;
+  let ok = false;
+  try { const [weekly_subscribers, waiting_for_city] = await Promise.all([store.size("weekly"), store.size("waiting")]); ok = await send(day, { weekly_subscribers, waiting_for_city }); }
+  finally { if (!ok) await store.commit([{ drop: mark }]); }
+  return ok;
+}
+
 /** Deletes requests that nobody confirmed for 7 days, and yesterday's limits. */
 export async function clean({ store, now }: Desk, most = 300) {
   let gone = 0;

@@ -2,6 +2,8 @@ import type { Look } from "./shaders.ts";
 
 /** Typical building materials for each kind of place. The map doesn't say what every real building is made of. Add one here if none fits your city. */
 export const STYLES: Record<string, Look> = {
+  // Clapboard rows in every color of paint, with white trim, red brick by the harbor and slate gray siding farther out, under dark shingles, on gray sandstone and spruce heath.
+  "stjohns": {walls: ["#dcdad1", "#8f5546", "#b3b5b1", "#c9c0ab", "#7f8a92", "#a99f8e"], roofs: ["#6c6d70", "#85837f", "#57595d"], ground: "#9b998f", road: "#626367", green: "#647f47", tiles: ["#47484c", "#54514f", "#5b4640", "#454f58"], wild: "#646f4c", glass: 0.3, conifers: true},
   city: { walls: ["#b9b2a4", "#a4694f", "#cdc3b1", "#97989a", "#d6cdbd", "#8f7a68"], roofs: ["#a6a5a2", "#8a8987", "#c9c6c0"], ground: "#a19e96", road: "#66666a", green: "#647b4c" },
   vancouver: { walls: ["#9aaeb5", "#d8d2c7", "#94afab", "#b8c6c7", "#b4866f", "#d3dad7"], roofs: ["#97a3a6", "#828e94", "#b9c1bf"], ground: "#a29f96", road: "#62676e", green: "#537a50", tiles: ["#696e73", "#586165", "#875d51"] },
   newengland: { walls: ["#e9e5dc", "#a2553f", "#f0ede6", "#8e5344", "#d5cbb8", "#b7b9b5"], roofs: ["#6b6d70", "#84807a", "#54585c"], ground: "#98a07f", road: "#67676b", green: "#66804b", wild: "#6c7d58", tiles: ["#5d6166", "#6f6a65", "#4f5459", "#7a5a4c"] },
@@ -117,6 +119,8 @@ export const STYLES: Record<string, Look> = {
   turku: { walls: ["#d8d0bf", "#c9b98d", "#bdb8ae", "#e4e0d6", "#97604e", "#b9a994"], roofs: ["#878683", "#95938f", "#a9a29a", "#787873"], ground: "#a09e95", road: "#646569", green: "#627a48", tiles: ["#888979", "#686d5d", "#555d51", "#7d5a4c", "#9c9889"], wild: "#5d6e4c", glass: 0.4 },
   // Red and brown brick and pale plaster, with clay and dark gray tiles, as in towns on the lower Elbe.
   wedel: { walls: ["#9a5a45", "#d9d2c4", "#8a5342", "#e6e1d6", "#b0705a", "#bcb3a4"], roofs: ["#a3a19c", "#87868a", "#bbb7ae"], ground: "#a09d92", road: "#636468", green: "#647f4b", tiles: ["#a4583f", "#8f4c3a", "#5a5c60", "#b0664a", "#6a4f46"], glass: 0.2, photo: 0.35 },
+  // Hill towns on the Dill, in Hesse: white and cream plaster between dark timber, gray slate on roofs and weather sides, and some brick.
+  herborn: { walls: ["#e9e5da", "#e2d9c6", "#d9cdb4", "#efece4", "#8d9094", "#c9bfae", "#a87a62"], roofs: ["#8e8f8f", "#75787c", "#a9a7a1"], ground: "#959c78", road: "#56585c", green: "#5f7d42", tiles: ["#54575c", "#62656a", "#4a4d53", "#6a6663", "#8a5644"], wild: "#6a7d4c", glass: 0.15, photo: 0.7 },
   desert: { walls: ["#cdb496", "#b99a7b", "#dccbb3", "#a98a70", "#c4ab8e", "#e3d8c7"], roofs: ["#d9d4ca", "#c0b7a9", "#a97c5c"], ground: "#b3a288", road: "#6d6a68", green: "#73824f", tiles: ["#a8674a", "#b4785a", "#94614c", "#b08a6c", "#bfa184"] },
   // Sand and cream stucco, pale concrete and some bronze and blue-gray glass, with white flat roofs, and clay and tan tiles on the houses, on dry desert ground.
   "las-vegas": { walls: ["#d9c7aa", "#e4dac8", "#c2a582", "#cfc3b2", "#b8977a", "#a98f73", "#d3cdc3"], roofs: ["#dedad2", "#c8c1b5", "#aca69b"], ground: "#b5a68f", road: "#6a6867", green: "#6f7f4c", tiles: ["#a8765a", "#b58a6c", "#98694f", "#b99f84", "#8f7a68"], glass: 0.45 },

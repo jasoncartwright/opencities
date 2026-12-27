@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { addressOf, answer, ask, clean, DAY, firstThisHour, fits, LIMITS, weeklies, secretOf, tell, wanted, WEEKLY, weekOf } from "../src/lib/wishes.ts";
+import { addressOf, answer, ask, clean, DAY, firstThisHour, fits, LIMITS, weeklies, secretOf, tell, totals, wanted, WEEKLY, weekOf } from "../src/lib/wishes.ts";
+import { postTotals } from "../src/lib/totals.ts";
 
 /** A database in memory with the same rules: all of it or none. */
 function memory() {
@@ -12,6 +13,7 @@ function memory() {
       const all = [...docs].filter(([k, d]) => k.startsWith(`${list}/`) && fit(d[field])).map(([k, data]) => ({ id: k.split("/")[1], data }));
       return (most ? all.sort((a, b) => b.data[field] - a.data[field]) : all).slice(0, limit);
     },
+    async size(list) { return [...docs.keys()].filter((k) => k.startsWith(`${list}/`)).length; },
     async commit(writes) {
       if (writes.some((w) => ("add" in w && docs.has(w.add)) || ("drop" in w && !docs.has(w.drop)) || ("set" in w && !docs.has(w.set)))) return null;
       return writes.flatMap((w) => { if ("add" in w) docs.set(w.add, w.data); else if ("set" in w) docs.set(w.set, { ...at(w.set), ...w.data }); else if ("drop" in w) docs.delete(w.drop); else { const n = (at(w.count)?.n ?? 0) + w.by; docs.set(w.count, { ...at(w.count), ...w.data, n }); return [n]; } return []; });
@@ -116,4 +118,22 @@ test("a trial goes only to who is marked for it, once, and changes nothing for t
   await d.store.commit([{ set: `weekly/${idIn(d.mails[1])}`, data: { trial: 1 } }]);
   assert.deepEqual([await weeklies(d, about, true), await weeklies(d, about, true), d.mails.at(-1).to], [1, 0, "b@example.org"]);
   d.clock += 7 * DAY; assert.equal(await weeklies(d, about), 2);
+});
+
+test("the two totals go out once a day, count only who confirmed, and say nothing about anyone", async () => {
+  const d = desk(), got = [], send = async (day, n) => { got.push([day, n]); return true; };
+  await ask(d, lisbon); await ask(d, { ...lisbon, city: WEEKLY }); await ask(d, { ...lisbon, email: "bo@example.org" });
+  await answer(d, idIn(d.mails[0]), false); await answer(d, idIn(d.mails[1]), false);
+  assert.equal(await totals(d, async () => false), false);
+  await assert.rejects(totals(d, async () => { throw new Error("no answer"); }));
+  assert.equal(await totals(d, send), true); assert.equal(await totals(d, send), false);
+  d.clock += DAY; assert.equal(await totals(d, send), true);
+  assert.deepEqual(got, [["2027-01-15", { weekly_subscribers: 1, waiting_for_city: 1 }], ["2027-01-16", { weekly_subscribers: 1, waiting_for_city: 1 }]]);
+});
+test("PostHog gets the two numbers and nothing else about the lists", async () => {
+  const real = globalThis.fetch; let sent;
+  globalThis.fetch = async (url, o) => { sent = { url, body: JSON.parse(o.body) }; return new Response("{}"); };
+  try { assert.equal(await postTotals("https://us.i.posthog.com/", "t", "2026-12-28", { weekly_subscribers: 3, waiting_for_city: 5, email: "ana@example.org" }), true); } finally { globalThis.fetch = real; }
+  assert.equal(sent.url, "https://us.i.posthog.com/i/v0/e/");
+  assert.deepEqual(sent.body, { api_key: "t", event: "email totals", distinct_id: "opencities-server", uuid: "00000000-0000-4000-8000-000020261228", properties: { weekly_subscribers: 3, waiting_for_city: 5, $process_person_profile: false, $geoip_disable: true } });
 });

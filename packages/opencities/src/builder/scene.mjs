@@ -225,7 +225,7 @@ export function includeCompleted(map, ids) {
 export const treeHeight = (e) => Math.min(30, Math.max(3, number(e.tags.height) ?? 6 + 5 * roll(e.id, 2)));
 
 /** `canopy` says whether a spot is under a treetop in the aerial photo. Without one, trees fill the mapped woods evenly. */
-export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], dryTrees = false, neatTrees = false, treeless = [], measured = false, canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity }) {
+export function buildScene({ center, reach, kind, map, hills = null, bridges = [], models = [], planted = [], dryTrees = false, neatTrees = false, treeless = [], measured = false, canopy = null, leafy = false, most = mostFor(reach), beyond = null, fame = {}, home, towers = false, more = [], looked = [], treeline = Infinity, raised = null }) {
   const p = project(center), half = halfOf(reach), h = half * 2, far = reach * 2, known = knownBridges([...bridges, ...roadsOver(models)], p);
   const line = (g) => (g ?? []).filter(Boolean).map(p.to);
   // On a wide map people look from a few spots, given as [lat, lon], and not from the middle.
@@ -485,7 +485,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   // Every road's height, worked out from what it crosses.
   const up = groundFrom(hills);
-  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: heightsAlong(models, p) });
+  const modeled = heightsAlong(models, p), twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen: raised ? Object.assign((x, y, expected) => modeled?.(x, y, expected) ?? (Math.max(Math.abs(x), Math.abs(y)) * 2 > h ? undefined : raised(x, y)), { sure: true }) : modeled });
   const { roads: paved, decks, banks, posts, deckPaths: laid, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
   // Paths come first in the list.
   oneWay.roads = oneWay.roads.map((i) => i + roads.length);
@@ -555,7 +555,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     return standing(all, { room: FOREST, closed, away: (q) => (eyes.length ? fromEyes(q) : Math.hypot(q[0], q[1]) / 2) });
   };
   // A list of every treetop leaves no room for typical trees, and treetops that hang over a roof don't grow through it.
-  if (measured) { const cells = new Map(), key = (x, y) => Math.floor(x / 100) * 1e5 + Math.floor(y / 100); for (const b of found) for (let x = Math.floor(b.box[0] / 100); x <= Math.floor(b.box[2] / 100); x++) for (let y = Math.floor(b.box[1] / 100); y <= Math.floor(b.box[3] / 100); y++) { const k = x * 1e5 + y; (cells.get(k) ?? cells.set(k, []).get(k)).push(b); } const open = ([x, y]) => !(cells.get(key(x, y)) ?? []).some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && inside([x, y], b.outer ?? b.ring)); mappedTrees.splice(0, mappedTrees.length, ...mappedTrees.filter(open)); }
+  if (measured) { const cells = new Map(), key = (x, y) => Math.floor(x / 100) * 1e5 + Math.floor(y / 100); for (const b of found) for (let x = Math.floor(b.box[0] / 100); x <= Math.floor(b.box[2] / 100); x++) for (let y = Math.floor(b.box[1] / 100); y <= Math.floor(b.box[3] / 100); y++) { const k = x * 1e5 + y; (cells.get(k) ?? cells.set(k, []).get(k)).push(b); } const open = ([x, y]) => !(cells.get(key(x, y)) ?? []).some((b) => x >= b.box[0] && x <= b.box[2] && y >= b.box[1] && y <= b.box[3] && inside([x, y], b.outer ?? b.ring)); const free = mappedTrees.filter(open); mappedTrees.length = 0; for (const t of free) mappedTrees.push(t); }
   let trees = (craggy && hills ? mappedTrees.filter((q) => !tooSteep(q, up)) : mappedTrees).slice(0, mostTreesIn(center) ?? (everyTree ? 90000 : measured ? 85000 : MAPPED));
   if (survey.length) trees = surveyed();
   for (const [x, y] of trees) taken.add(spot(x, y));

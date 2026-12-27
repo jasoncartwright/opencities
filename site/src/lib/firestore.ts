@@ -9,6 +9,8 @@ export type Write =
 export type Store = {
   get(path: string): Promise<Data | null>;
   find(list: string, field: string, is: "EQUAL" | "LESS_THAN" | "GREATER_THAN", value: Value, limit: number, most?: boolean): Promise<{ id: string; data: Data }[]>;
+  /** How many documents a list has. Google counts them, so none is read. */
+  size(list: string): Promise<number>;
   /** Does all of it or none. Gives the new number of each count, or null when a document was there that must not be, or the other way round. */
   commit(writes: Write[]): Promise<number[] | null>;
 };
@@ -33,6 +35,13 @@ export function firestore(project: string, token: () => Promise<string>, host = 
       const r = await ask(":runQuery", { structuredQuery: { from: [{ collectionId: list }], where: { fieldFilter: { field: { fieldPath: field }, op: is, value: pack({ v: value }).v } }, ...(most && { orderBy: [{ field: { fieldPath: field }, direction: "DESCENDING" }] }), limit } });
       if (!r.ok) throw await failed(r);
       return ((await r.json()) as { document?: { name: string; fields?: Packed } }[]).flatMap(({ document: d }) => (d ? [{ id: d.name.split("/").at(-1)!, data: unpack(d.fields) }] : []));
+    },
+    async size(list) {
+      const r = await ask(":runAggregationQuery", { structuredAggregationQuery: { structuredQuery: { from: [{ collectionId: list }] }, aggregations: [{ alias: "n", count: {} }] } });
+      if (!r.ok) throw await failed(r);
+      const n = Number(((await r.json()) as { result?: { aggregateFields?: Packed } }[])[0]?.result?.aggregateFields?.n?.integerValue);
+      if (!Number.isInteger(n)) throw new Error("The database gave no number");
+      return n;
     },
     async commit(writes) {
       const r = await ask(":commit", { writes: writes.map((w) =>

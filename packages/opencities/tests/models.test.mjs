@@ -214,5 +214,9 @@ test("a bridge's model says how wide people can walk beside its road", () => {
   // It ends with the model, at the road's own height there. A scene counts in half meters.
   assert.ok(Math.abs(Math.hypot(spots[0][0] - spots.at(-1)[0], spots[0][1] - spots.at(-1)[1]) - 200) < 2);
   assert.ok(Math.abs(spots[0][2] - 19) < 0.1 && Math.abs(spots.at(-1)[2] - 21) < 0.1);
+  // A road inside the model is never drawn wider than the model has room for. One that goes on past its end, or runs under it, keeps its width.
+  const lane = (y, up, to = 40) => [11, ...[-40, to].flatMap((x) => { const q = p.to({ lat: at(x, y)[0], lon: at(x, y)[1] }); return [Math.round(q[0]), Math.round(q[1]), up * 2]; })], roads = [lane(0, 11), lane(2, 11), lane(2, 11, 90), lane(2, 3)];
+  floorsOver([{ road }], p, roads, undefined);
+  assert.deepEqual(roads.map((d) => d[0]), [11, 8.4, 11, 11, 14]);
   assert.equal(floorsOver([{}], p, decks, undefined), undefined);
 });

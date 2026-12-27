@@ -102,6 +102,11 @@ export const countsFromSea = (center) => Boolean(cityAt(center)?.fromSea);
 
 /** The bare ground's height, where a city publishes it. Satellite heights include the tops of tall buildings, which look like hills. */
 export async function cityGround(center, box, say, ways) { return (await cityAt(center)?.ground?.(box, say, ways)) ?? null; }
+/** Measured heights of the roads on a city's bridges, as an answer for a point in meters east and north, in meters above the map's zero. Undefined where nobody measured them. `low` is how high that zero is above the sea. */
+export async function cityBridges(center, box, p, low, say) {
+  const at = await cityAt(center)?.bridges?.(box, say);
+  return at && Object.assign((x, y) => { const { lat, lon } = p.from([x * 2, y * 2]), up = at(lat, lon); return up === null ? null : up - low; }, { sure: true });
+}
 
 /** Whom to credit for the bare ground, where that isn't already the source of the building heights. */
 export const groundCredit = (center) => cityAt(center)?.groundSource ?? null;

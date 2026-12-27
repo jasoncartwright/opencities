@@ -6,8 +6,9 @@ import { firestore } from "./firestore.ts";
 import { type Language, pathOf, textIn } from "./language.ts";
 import { github } from "./github.ts";
 import { letter, weeklyLetter } from "./mail.ts";
+import { postTotals } from "./totals.ts";
 import { newPlaces, type Pull, topPeople, type Week } from "./week.ts";
-import { clean, type Desk, oneClick, weeklies, secretOf, tell, trials, wanted, WEEKLY } from "./wishes.ts";
+import { clean, type Desk, oneClick, weeklies, secretOf, tell, totals, trials, wanted, WEEKLY } from "./wishes.ts";
 
 // Everything the city requests need from outside. Without these settings, as in forks and local copies, the feature is off and nothing is asked or kept.
 const { FIRESTORE_PROJECT: project, GOOGLE_AUDIENCE: audience, GOOGLE_ACCOUNT: account, RESEND_API_KEY: key, FIRESTORE_HOST: host, RESEND_HOST: post = "https://api.resend.com" } = process.env;
@@ -75,6 +76,9 @@ async function weekIn(language: string): Promise<Week> {
 
 /** Writes to everybody whose city went live, and deletes what is too old. */
 export async function round(d: Desk) {
+  // The day's two totals. Whatever goes wrong with them, everything else goes on.
+  const { NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: token, NEXT_PUBLIC_POSTHOG_HOST: at } = process.env;
+  if (token && at) await totals(d, (day, n) => postTotals(at, token, day, n)).catch((e) => console.error("The daily totals:", e instanceof Error ? e.message : ""));
   const here = await arrived(), up = async (path: string) => { try { return (await fetch(d.site + path, { cache: "no-store", signal: AbortSignal.timeout(10_000) })).ok; } catch { return false; } };
   const sent = await tell(d, async (city) => {
     const place = here[city];

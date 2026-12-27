@@ -4,7 +4,7 @@ import { useText } from "./text";
 
 /** Whether this site offers OpenCities Weekly. Off in forks and local copies. */
 const OFFERED = process.env.NEXT_PUBLIC_WEEKLY === "1";
-/** Signing up for OpenCities Weekly: its name and one field for an email address. */
+/** Subscribing to OpenCities Weekly: one row with a field for an email address and a button. */
 export function Weekly() {
   const { t, language } = useText(), [email, setEmail] = useState(""), [state, setState] = useState<"ask" | "busy" | "sent" | "wrong" | "failed">("ask");
   if (!OFFERED) return null;
@@ -16,15 +16,17 @@ export function Weekly() {
   };
   const wrong = state === "wrong" || state === "failed";
   return (
-    <form onSubmit={send} className="weekly ph-no-capture grid gap-3 rounded-lg bg-[#fdf0df] p-3.5 text-[#14202b]">
-      <h2 className="text-lg leading-snug font-semibold">OpenCities Weekly</h2>
+    <form onSubmit={send} className="weekly ph-no-capture">
       {state !== "sent" && (
         <div className="flex gap-2">
-          <input type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (wrong) setState("ask"); }} placeholder={t("wish.email")} aria-label={t("wish.email")} className="min-h-11 w-full min-w-0 rounded-lg border border-[#dcc7a6] bg-white px-3 text-base placeholder:text-[#5b6672]" />
-          <button disabled={state === "busy"} className="min-h-11 shrink-0 rounded-lg bg-[#0059d1] px-4 font-semibold text-white hover:brightness-110 disabled:opacity-60">{t("week.send")}</button>
+          <input type="email" required maxLength={254} autoComplete="email" value={email} onChange={(e) => { setEmail(e.target.value); if (wrong) setState("ask"); }} placeholder={t("week.field")} aria-label={`${t("week.field")} (OpenCities Weekly)`} className="h-11 w-full min-w-0 rounded-lg border border-[#c9ced4] bg-page px-3 text-base placeholder:text-[15px] max-[389px]:placeholder:text-[14px] placeholder:text-muted dark:border-[#4a4f55]" />
+          <button disabled={state === "busy"} className="h-11 shrink-0 rounded-lg bg-[#0059d1] px-3.5 text-base font-semibold whitespace-nowrap text-white hover:brightness-110 disabled:opacity-60">{t("week.send")}</button>
         </div>
       )}
-      <p role="status" className="-mt-1.5 text-[15px] leading-snug empty:hidden">{state === "sent" || wrong ? t(`wish.${state}`) : ""}</p>
+      <div role="status">
+        {state === "sent" && <p className="flex min-h-11 items-center gap-2 rounded-lg bg-[#e3eefc] px-3 leading-tight font-medium text-[#0b3f86]"><svg className="shrink-0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>{t("week.sent")}</p>}
+        {wrong && <p className="mt-1.5 text-[15px] leading-snug">{t(`wish.${state}`)}</p>}
+      </div>
     </form>
   );
 }
