@@ -24,11 +24,10 @@ scene.decks = scene.decks.map((deck, i) => {
   return line;
 });
 
-// North of Blackfriars Bridge the road splits in two before the junction. The map has nothing between the two sides, so people fell through there.
-const island = [17.5, 2726, 1307, 28.1, 2723, 1327, 27.3];
-if (!scene.decks.some((d) => String(d) === String(island))) {
-  scene.deckPaths = { ...scene.deckPaths, [scene.decks.length]: "walk" };
-  scene.decks.push(island);
+// North of Blackfriars Bridge the road splits in two before the junction. The map has nothing between the two sides, so people fell through there. Two strips close it, too narrow for traffic.
+for (const strip of [[7.5, 2718, 1307, 28.1, 2714, 1328, 27.3], [7.5, 2734, 1307, 28.1, 2731, 1332, 27.3]]) {
+  if (scene.decks.some((d) => String(d) === String(strip))) continue;
+  scene.decks.push(strip);
   scene.deckColors?.push("");
 }
 writeFileSync(file, JSON.stringify(scene));
