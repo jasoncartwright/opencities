@@ -81,6 +81,13 @@ test("where a scan sees only the upper of two bridges, the upper one stays and t
   assert.ok(Math.abs(at(1) - 8) < 0.5, `${at(1)}`);
 });
 
+test("a survey sets a viaduct straight across the valley, even where half of it was being replaced or a tree hides it", () => {
+  const ways = [way("primary", [[-600, 0], [-100, 0]]), bridge("primary", [[-100, 0], [100, 0]]), way("primary", [[100, 0], [600, 0]])], ground = ([x]) => (Math.abs(x) > 90 ? 30 : 0);
+  const seen = Object.assign((x) => (x > 60 ? ground([x]) : Math.abs(x + 30) < 8 ? 48 : 31), { sure: true }), r = solve(ways, { ground, seen });
+  for (const x of [-90, -60, -30, 0, 30, 60]) assert.ok(Math.abs(heightNear(r, x, 0) - 31) < 0.3, `${x}: ${heightNear(r, x, 0)}`);
+  assert.ok(heightNear(r, 84, 0) > 29, `${heightNear(r, 84, 0)}`);
+});
+
 test("measured heights move a bridge, and its ramps follow", () => {
   const decks = [[10, 0, 0, 0, 100, 0, 10], [10, 100, 0, 10, 200, 0, 12, 300, 0, 12], [10, 300, 0, 12, 500, 0, 0]];
   assert.equal(settle(decks, () => 0, (x) => (x >= 100 && x <= 300 ? 9 : null)), 1);
@@ -102,6 +109,20 @@ test("reading roads again keeps the cables of a bridge, and their color", async 
     if (colors) assert.equal(now.deckColors.length, now.decks.length);
   }
 });
+test("reading roads again keeps a named bridge that is closed to cars", async () => {
+  const at = (lon) => ({ lat: 0, lon }), bridge = { type: "way", id: 1, tags: { highway: "footway", bridge: "yes", name: "Weeks Footbridge", layer: "1" }, nodes: [1, 2], geometry: [at(-0.001), at(0.001)] }, asked = [];
+  const folder = mkdtempSync(join(tmpdir(), "roads-"));
+  writeFileSync(join(folder, "place.json"), JSON.stringify({ kind: "city", center: [0, 0], reach: 1000 }));
+  writeFileSync(join(folder, "scene.json"), JSON.stringify({ reach: 1000, inland: true, buildings: [], roads: [], water: [], land: [], islands: [], decks: [] }));
+  await refreshRoads(folder, () => {}, async (query) => { asked.push(query); return [bridge, { ...bridge, id: 2, tags: { highway: "footway" }, geometry: [at(0.001), at(0.003)] }]; });
+  const { decks, roads } = JSON.parse(readFileSync(join(folder, "scene.json"), "utf8"));
+  rmSync(folder, { recursive: true });
+  assert.match(asked.join(), /footway[^;]*\["bridge"\]\["name"\]/, "the map is asked for these bridges");
+  assert.equal(decks.length, 1);
+  assert.ok(decks[0].slice(1).every((v, i) => i % 3 || Math.abs(v) <= 223), "the path that leads there isn't drawn");
+  assert.ok(roads.length <= 2);
+});
+
 test("only long service roads count", async () => {
   const { asAccess } = await import("../src/builder/ways.mjs"), at = (lat, lon) => ({ lat, lon }), line = (g) => g.map((q) => [q.lon * 1e5, q.lat * 1e5]);
   const way = (tags) => ({ tags, geometry: [at(0, 0), at(0, 0.002)] });

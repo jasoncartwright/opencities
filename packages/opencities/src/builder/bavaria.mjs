@@ -274,23 +274,23 @@ const LAYERS = {
   photo: { cell: 0.4, bands: 3, url: (e, n) => `dop40/data/32${e}_${n}.tif` },
 };
 
-/** One layer inside a box of [south, west, north, east], in pixels of about `cell` meters. Answers with the values at a spot on the grid, or null where there is none. Several heights in one pixel become the highest, and several colors their average. */
-export async function openLayer(name, [s, w, n, e], cell) {
-  const { cell: finest, bands, url } = LAYERS[name], corners = [[s, w], [s, e], [n, w], [n, e]].map(([a, b]) => toGrid(a, b)), [xs, ys] = [0, 1].map((k) => corners.map((c) => Math.floor(c[k] / 1000)));
+/** One layer inside a box of [south, west, north, east], in pixels of about `cell` meters. Answers with the values at a spot on the grid, or null where there is none. Several heights in one pixel become the highest, and several colors their average. Another state on the same grid brings its own `layers`, whose `read` answers with the file of a square, or null. */
+export async function openLayer(name, [s, w, n, e], cell, layers = LAYERS) {
+  const { cell: finest, bands, url, read } = layers[name], corners = [[s, w], [s, e], [n, w], [n, e]].map(([a, b]) => toGrid(a, b)), [xs, ys] = [0, 1].map((k) => corners.map((c) => Math.floor(c[k] / 1000)));
   const full = Math.round(1000 / finest), step = [1, 2, 4, 5, 10].filter((k) => k * finest <= Math.max(cell, finest) * 1.01).at(-1), size = full / step, tiles = new Map(), wanted = [];
   for (let x = Math.min(...xs); x <= Math.max(...xs); x++) for (let y = Math.min(...ys); y <= Math.max(...ys); y++) wanted.push([x, y]);
   await Promise.all([0, 1, 2].map(async () => {
     for (let t; (t = wanted.shift()); ) {
       // Past the state's border there is no file.
-      const bytes = await getBytes(`https://download1.bayernwolke.de/a/${url(...t)}`, { timeout: 300_000 }).catch((err) => { if (/answered 404/.test(err.message)) return null; throw err; });
+      const bytes = read ? await read(...t) : await getBytes(`https://download1.bayernwolke.de/a/${url(...t)}`, { timeout: 300_000 }).catch((err) => { if (/answered 404/.test(err.message)) return null; throw err; });
       if (!bytes) continue;
       let picture = sharp(bytes);
       if (bands === 3 && step > 1) picture = picture.resize(size, size, { kernel: "cubic" });
       const { data, info } = await (bands === 1 ? picture.toColourspace("b-w").raw({ depth: "float" }) : picture.removeAlpha().raw()).toBuffer({ resolveWithObject: true });
       if (info.channels !== bands || info.width !== (bands === 1 ? full : size)) throw new Error("The survey office's file came back in another form.");
       if (bands === 3) { tiles.set(t.join(), data); continue; }
-      const read = new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length)), most = new Float32Array(size * size).fill(-Infinity);
-      for (let r = 0; r < full; r++) for (let c = 0; c < full; c++) { const k = Math.floor(r / step) * size + Math.floor(c / step), v = read[r * full + c]; if (v > most[k]) most[k] = v; }
+      const up = new Float32Array(data.buffer.slice(data.byteOffset, data.byteOffset + data.length)), most = new Float32Array(size * size).fill(-Infinity);
+      for (let r = 0; r < full; r++) for (let c = 0; c < full; c++) { const k = Math.floor(r / step) * size + Math.floor(c / step), v = up[r * full + c]; if (v > most[k]) most[k] = v; }
       tiles.set(t.join(), most);
     }
   }));
@@ -312,8 +312,8 @@ export async function bavariaGround(box, say = () => {}) {
 }
 
 /** One square photo between two corners, [west, south, east, north]. */
-export async function bavariaPhoto([w, s, e, n], size) {
-  const cell = ((n - s) * METERS) / size, at = await openLayer("photo", [s, w, n, e], cell), out = Buffer.alloc(size * size * 3), NET = 32, across = Math.ceil(size / NET) + 1;
+export async function bavariaPhoto([w, s, e, n], size, layers) {
+  const cell = ((n - s) * METERS) / size, at = await openLayer("photo", [s, w, n, e], cell, layers), out = Buffer.alloc(size * size * 3), NET = 32, across = Math.ceil(size / NET) + 1;
   // Exact at every 32nd pixel, and straight lines between, which are right to within a millimeter.
   const net = Array.from({ length: across * across }, (_, k) => toGrid(n - ((Math.floor(k / across) * NET) / size) * (n - s), w + (((k % across) * NET) / size) * (e - w)));
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
@@ -325,8 +325,8 @@ export async function bavariaPhoto([w, s, e, n], size) {
 }
 
 /** Every tree of a box that the survey's surface model shows above the ground, with its real height. A treetop is the highest spot around, stands clear of every house and is green in the photo. */
-export async function bavariaTrees([s, w, n, e]) {
-  const box = [s, w, n, e], [ground, surface, photo, houses] = await Promise.all([openLayer("ground", box, 1), openLayer("surface", box, 1), openLayer("photo", box, 1), bavariaHouses(box)]);
+export async function bavariaTrees([s, w, n, e], layers, housesIn = bavariaHouses) {
+  const box = [s, w, n, e], [ground, surface, photo, houses] = await Promise.all([...["ground", "surface", "photo"].map((name) => openLayer(name, box, 1, layers)), housesIn(box)]);
   const [x0, y0] = toGrid(s, w).map(Math.floor), [x1, y1] = toGrid(n, e).map(Math.ceil), wide = x1 - x0, tall = y1 - y0, up = new Float32Array(wide * tall), spot = (x, y) => (y - y0) * wide + x - x0;
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const z = ground(x + 0.5, y + 0.5), top = surface(x + 0.5, y + 0.5); if (z !== null && top !== null) up[spot(x, y)] = Math.max(0, top - z); }
   for (const { ring } of houses) {

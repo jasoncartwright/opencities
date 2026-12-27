@@ -142,6 +142,12 @@
       "license": "Public domain",
       "url": "https://www.usgs.gov/3d-elevation-program",
       "used": "Building heights and ground heights from the 2019 laser scan"
+    },
+    {
+      "name": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "url": "https://www.openstreetmap.org/way/586135841",
+      "used": "Shape of Fremont Bridge"
     }
   ],
   "measured": "2026-12-26",

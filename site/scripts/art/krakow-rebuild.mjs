@@ -12,6 +12,7 @@ const text = readFileSync(`${W}place.json`, "utf8");
 writeFileSync(`${W}place.json`, text.replace(/ {2}"sources": \[/, `  "pits": ${JSON.stringify(pits)},\n  "sources": [`));
 console.log(run("site/scripts/art/kosciuszko-mound.mjs", "--ground"));
 console.log(run("site/scripts/art/wanda-mound.mjs", "--ground"));
+console.log(run("site/scripts/art/krakus-mound.mjs", "--ground"));
 console.log(run("site/scripts/art/kurlandzki-ground.mjs"));
 console.log(run("site/scripts/art/krakow-light.mjs"));
 if (process.argv[2]) console.log(run("site/scripts/art/krakow-green.mjs", process.argv[2]));

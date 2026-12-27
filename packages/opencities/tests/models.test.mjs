@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { groundFrom, knownBridges } from "../src/builder/bridges.mjs";
 import { project, simplify } from "../src/builder/geo.mjs";
-import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
+import { cornersOf, coverOf, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "../src/builder/models.mjs";
 import { layOut, levels } from "../src/builder/roads.mjs";
 import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
@@ -138,6 +138,15 @@ test("a house inside a hollow model can be tapped, and so can the model itself",
   assert.equal(tap(l, 20, 0, 20), undefined);
 });
 
+test("a row of drawn fronts gives the tap to the building right behind it", () => {
+  // A front 10 m high that stands 30 cm before the south wall of a house, and goes on past it and around a corner.
+  const last = [0, 0, 0], corners = [[-500, 0, -403], [500, 0, -403], [500, 100, -403], [-500, 100, -403], [-500, 0, -600], [-500, 100, -600]].flatMap((c) => c.map((v, j) => { const d = v - last[j]; last[j] = v; return d; })), row = { ...model, building: "w9", hollow: true, open: true, at: at(0, 0), corners, faces: [["#cdc3b1", "plain", 0, 1, 2, 0, 2, 3, 4, 0, 3, 4, 3, 5]] };
+  const tap = (m, x) => pick(new THREE.Ray(new THREE.Vector3(x, 5, 100), new THREE.Vector3(0, 0, -1)), solidsOf({ buildings: [["w2", 20, -40, -80, 40, -80, 40, -40, -40, -40]], models: [placeModel(m, center, () => 0)] }, () => 0), () => 0)?.id;
+  assert.equal(tap(row, 0), "w2");
+  assert.equal(tap({ ...row, open: undefined }, 0), "w9", "a hollow model that isn't a front keeps its own taps");
+  assert.equal(tap(row, 40), "w9", "where no building stands behind it, the front itself opens");
+});
+
 test("sections drawn from Google's pictures are left out, with the rest of that building's sections", () => {
   const part = (id, x, tags) => ({ type: "way", id, tags: { "building:part": "yes", height: "12", ...tags }, geometry: ring(x, 0, 10) }), wide = { ...block(1, 0, 0, 20), geometry: [[0, 0], [20, 0], [20, 10], [0, 10], [0, 0]].map(([a, b]) => p.from([a * 2, b * 2])) };
   const made = (tags) => buildScene({ center, reach: 1000, kind: "city", map: { buildings: [wide], parts: [part(8, 0, {}), part(9, 10, tags)], ground: [] }, models: [] }).scene;
@@ -147,6 +156,15 @@ test("sections drawn from Google's pictures are left out, with the rest of that 
     assert.equal(scene.parts.length, 0);
     assert.deepEqual(scene.buildings.map((b) => b[0]), ["w1"]);
   }
+});
+
+test("a path that stands for a bridge closed to cars follows the line of its model, and still starts on the street", () => {
+  const road = { height: 9, width: 8, ends: [at(-50, 0), at(50, 0)], along: [[...at(-50, 0), 6], [...at(0, 20), 9], [...at(50, 0), 6]] }, path = (points, tags) => ({ type: "way", tags: { highway: "pedestrian", bridge: "yes", ...tags }, geometry: points.map(([x, y]) => p.from([x * 2, y * 2])) });
+  const ways = [path([[62, 2], [0, 24], [-62, 2]], { loose: true }), path([[62, 2], [-62, 2]], {}), path([[62, 40], [-62, 40]], { loose: true })];
+  const [over, street, other] = overModels(ways, [{ road }, {}], p), east = over.geometry.map((q) => Math.round(p.to(q)[0] / 2));
+  assert.deepEqual(east, [62, 50, 0, -50, -62]);
+  assert.equal(over.tags.across, 8);
+  assert.ok(street === ways[1] && other === ways[2], "streets and other bridges stay as the map has them");
 });
 
 test("a bridge's measured heights carry the map's road, and its own piers replace the map's posts", () => {

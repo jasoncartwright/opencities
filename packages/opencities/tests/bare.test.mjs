@@ -46,6 +46,7 @@ test("a deck across tower tops starts where the map says it does", () => {
 
 test("pure red roofs are clay tiles, and other colors stay", () => {
   assert.equal(roofColor("#ff3333"), "#a5654c");
+  assert.equal(roofColor("#ffb5b5"), "#a5654c");
   assert.equal(roofColor("#ae5852"), "#ae5852");
   assert.equal(roofColor(undefined), "");
 });
