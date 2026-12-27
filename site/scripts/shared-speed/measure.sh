@@ -4,6 +4,9 @@
 # Only the place, London and the maps that touch them are prepared, so it takes seconds instead of minutes.
 # TOUR=1 doesn't measure: it leaves the site running for a look in Chrome. End it with stop.sh COPY.
 # FULL=1 prepares every place, to compare. PREPARE_ONLY=1 stops before the site starts.
+# EXACT=1 measures the commit you name, given in full, even if the branch has moved on. Use it for a before and after.
+# COPY is a separate clone with an empty file named .speed-copy in it. Never your own folder, because changes there are thrown away:
+#   git clone --filter=blob:none --depth 1 --no-checkout URL COPY && cd COPY && touch .speed-copy && printf '.speed*\n' >> .git/info/exclude
 set -euo pipefail
 copy=$1 place=$2 branch=$3 want=$4 port=3517
 [ -f "$copy/.speed-copy" ] || { echo "Not the shared speed copy: $copy"; exit 2; }
@@ -12,7 +15,8 @@ if [ -z "${PREPARE_ONLY:-}" ]; then
   if pgrep -fl 'scripts/speed\.mjs' ; then echo "Another speed run is going. Stopped."; exit 3; fi
   if lsof -nP -iTCP:$port -sTCP:LISTEN; then echo "Port $port is taken. Stopped."; exit 3; fi
 fi
-git fetch -q --filter=blob:none --depth 1 origin "refs/heads/$branch"
+ref="refs/heads/$branch"; [ -z "${EXACT:-}" ] || ref=$want
+git fetch -q --filter=blob:none --depth 1 origin "$ref"
 commit=$(git rev-parse FETCH_HEAD)
 case $commit in "$want"*) ;; *) echo "NOTE: the branch is now at $commit, not $want. Measuring the newer one." ;; esac
 
