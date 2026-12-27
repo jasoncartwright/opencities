@@ -13,6 +13,8 @@
   "explore": "Explorar otras ciudades",
   "back": "Volver a {place}",
   "unnamed": "Edificio sin nombre",
+  "site": "Zona de obras",
+  "site.note": "El mapa indica que aquí hay obras. La valla, la grúa y los escombros solo sirven para ilustrarlas.",
   "search": "Buscar lugares",
   "search.all": "Buscar una ciudad, un parque, un edificio o una tienda",
   "search.hint": "¿Está tu ciudad aquí?",

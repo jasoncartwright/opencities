@@ -13,6 +13,8 @@
   "explore": "Tutustu muihin kaupunkeihin",
   "back": "Takaisin: {place}",
   "unnamed": "Nimetön rakennus",
+  "site": "Rakennustyömaa",
+  "site.note": "Kartan mukaan täällä rakennetaan. Aita, nosturi ja rakennusjäte ovat mukana vain havainnollistamassa työmaata.",
   "search": "Hae paikkoja",
   "search.all": "Hae kaupunkia, puistoa, rakennusta tai kauppaa",
   "search.hint": "Onko kaupunkisi täällä?",

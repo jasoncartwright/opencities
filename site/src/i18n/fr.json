@@ -13,6 +13,8 @@
   "explore": "Explorer d'autres villes",
   "back": "Retour à {place}",
   "unnamed": "Bâtiment sans nom",
+  "site": "Chantier de construction",
+  "site.note": "La carte indique que des travaux sont en cours ici. La palissade, la grue et les gravats ne servent qu’à illustrer le chantier.",
   "search": "Rechercher un lieu",
   "search.all": "Rechercher une ville, un parc, un bâtiment ou un commerce",
   "search.hint": "Votre ville est-elle ici ?",

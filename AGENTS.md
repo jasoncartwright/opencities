@@ -50,7 +50,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 4. **Improve two or three landmarks.** Simple shapes are fine, and anyone can add detail later.
 5. **Look at it** with `npm run dev`, and take the whole tour.
 6. **Run `npm run ready -- us/portland`.** It compares your branch with the newest rules, fills in names, runs every check, measures the speed, takes the pictures and writes the description of the pull request. Fix what it names and run it again.
-7. **Open the pull request** with that description. If `main` moves while you wait, a maintainer merges it for you. We review at most 5 city, 5 building and 2 app-level pull requests per person per day, so if your person has more open, tell them that the rest wait for the next day.
+7. **Open the pull request** with that description. If `main` moves while you wait, a maintainer merges it for you. There is no limit for cities and buildings. Of app-level pull requests we review at most 2 per person per day, so if your person has more of those open, tell them that the rest wait for the next day.
 
 `places/fi/turku` ([#31](https://github.com/william-wei-zhu/opencities/pull/31)) is a good one to copy. What we corrected most often:
 
@@ -76,6 +76,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `npm run landmark -- places/us/boston model.glb` | Put your own 3D model on the map, with full detail up close. See "Add a 3D model of a landmark" |
 | `npm run street -- places/us/boston` | Read a place's shops and introductions again. `npm run new` already does this |
 | `npm run postboxes -- places/us/boston` | Read where its postboxes stand again. `npm run new` already does this. See "Postboxes" |
+| `npm run furniture -- places/us/boston` | Read a city's fire hydrants, litter bins, benches and planters again. `npm run new` already does this |
+| `npm run signs -- places/us/san-francisco` | Read the street names at corners again. `npm run new` already does this for cities without street plates. Paris, London, Amsterdam and New York use `npm run road-facts` instead |
 | `npm run about -- places/us/boston` | Read what the building panel says again: addresses, opening hours, websites and official records. `npm run new` already does this |
 | `npm run sights -- places/us/yosemite` | Read the pages of a park's peaks, waterfalls and other named spots again. `npm run new` already does this for parks |
 | `npm run tree-shapes -- places/us/new-york` | Give trees the shape of their species from a survey, the city's own list or OpenStreetMap. It keeps their positions and heights. Run it again after `npm run measure`, including in Honolulu |
@@ -111,6 +113,8 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `packages/opencities/src/plants/<id>.json` | **Contributed plants**, shared by every place. See "Add a plant" |
 | `places/<country>/<place>/street.json` | Shops and raised buildings for street level. Made by a command, so never edit it by hand |
 | `places/<country>/<place>/postboxes.json` | Where the place's postboxes stand, from OpenStreetMap. Made by a command, so never edit it by hand. See "Postboxes" |
+| `places/<country>/<place>/furniture.json` | Street furniture from OpenStreetMap and which kinds the viewer may fill in near crossings. Made by `npm run furniture`, so never edit it by hand |
+| `places/<country>/<place>/signs.json` | Street names and the directions of the streets at each corner. Made by `npm run signs`, so never edit it by hand |
 | `places/<country>/<place>/about.json` | What the building panel says besides `facts.json`: addresses, opening hours, websites and official records from OpenStreetMap and Wikidata. Made by a command. See "What a building's page says" |
 | `places/<country>/<place>/sights.json` | The pages of a park's named peaks and waterfalls, by OpenStreetMap node such as `n6256710614`. Made by a command. To correct one, fix it on OpenStreetMap or Wikidata and run the command again |
 | `places/<country>/<place>/rails.json` | Tracks, platforms and trains with their timetable. Made by a command, or in Warsaw and São Paulo by a script of their own. See "Tracks and trains" |
@@ -260,7 +264,7 @@ So a city can have many detailed landmarks and still open quickly. `places/gb/lo
 - `corners` holds `[east, up, north]` for each corner in whole decimeters from that spot. Each corner is written as the difference from the one before it.
 - `faces` is a list of `["#cdc3b1", "stone", 0, 1, 2, ...]`: a color, a kind (`plain`, `windows`, `glass`, `stone`, `bands`, or `lit`, which glows after dark), then three corner numbers for each triangle.
 - `open` is true when people can walk in among its parts, such as a portal with the road in front of it. Otherwise its highest point over a spot stops them, even a wire.
-- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it. If you measured the road, add `along`: its middle line from one side to the other, as `[lat, lon, height]` in meters above the map's zero. `npm run roads` and `npm run new` then lay the map's road on those heights, and leave out the map's own posts between the two `ends`, where the model has piers. The line may go on past the ends, over an approach that you measured too. `floor` is optional and needs `along`: how far people can walk from side to side, in meters, when the model draws footways beside the road. Without it, the map puts low walls along the road, inside the model. Run `npm run roads` after adding it. Heights must be within 200 m of the map's lowest ground.
+- A bridge also needs `road`, with its `height` above the map's zero, its `width`, and the two `ends`, so the map's own road runs across it. If you measured the road, add `along`: its middle line from one side to the other, as `[lat, lon, height]` in meters above the map's zero. `npm run roads` and `npm run new` then lay the map's road on those heights, and leave out the map's own posts between the two `ends`, where the model has piers. The line may go on past the ends, over an approach that you measured too. `floor` is optional and needs `along`: how far people can walk from side to side, in meters, when the model draws footways beside the road. Without it, the map puts low walls along the road, inside the model. Run `npm run roads` after adding it. Heights must be within 200 m of the map's lowest ground. If houses stand along both sides of the bridge, add `across`, a width in meters that reaches just inside them. The road's own low walls then hide in the houses, and the model draws its sidewalks. Pulteney Bridge in `places/gb/bath` does this.
 - `gates` lets people walk through a model that is solid otherwise, such as under the arch of a city gate. Each has a `width` and a `height` above the model's street in meters, and two `ends`, each about 1 m outside the wall: `"gates": [{ "width": 3.9, "height": 4.6, "ends": [[52.250633, 21.01005], [52.250656, 21.009989]] }]`. Or add `--gate "3.9, 4.6, 52.250633, 21.01005, 52.250656, 21.009989"` to the command. Then walk through it both ways.
 - `source`, `license` and `notes` are required. The license must be an open one. Credit the project in `sources` in `place.json`, and keep its notice in `SOURCES.md` in the place's folder.
 - `near` is true when the model has a detailed version. One light model can be at most 600 KB.
@@ -386,6 +390,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - The free map service is sometimes busy. Wait a few minutes and run the same command again. Finished downloads are kept, so it continues where it stopped.
 - **For a big city, download the map first.** The free service isn't meant for that much data. Get a `.osm.pbf` file of the area from [BBBike](https://download.bbbike.org/osm/bbbike/) or [Geofabrik](https://download.geofabrik.de/), keep it in `.cache/`, and add `--extract .cache/NewYork.osm.pbf`.
 - Then set `style` in `place.json` to one from `packages/opencities/src/engine/styles.ts`, or add a new style there.
+- Street signs follow the city or district at each corner. Elsewhere they are plain. To give a city its own signs, add its design and the area where it is used in `packages/opencities/src/engine/explore/signs/`. See "Street level" in `BUILDING.md`.
 - **Keep what is only about your place in its own files,** so your pull request doesn't collide with others:
   - Its own heights, ground or trees go in `packages/opencities/src/builder/cities/<country>-<place>.mjs`. Copy one that is close to what you need. It is found by itself, and its `box` must hold your place and touch no other city's box.
   - Credits that need more than `sources` in `place.json` go in `SOURCES.md` in the place's folder.
@@ -399,7 +404,7 @@ npm run new -- "Kyoto, Japan" --reach 3000
 - **Every place must be ready to join one shared map,** as planned in [docs/shared-map.md](docs/shared-map.md). `npm run new` does all of it, and `npm run check` says if something is missing. You don't need to run `npm run tiles`. If you change the code or add a new kind of data, first read "Keep every place ready for the shared map" in `BUILDING.md`.
 - Improve two or three landmarks before opening the pull request. A simple shape is enough, and a landmark that still has its plain block never holds up a merge.
 - **Every new place must stay within the speed limits** in "Speed" in `BUILDING.md`. With the site running, `npm run speed -- us/portland` measures it. Put the table it prints in the pull request.
-- A place's map, photos and trees can be at most 10 MB, counted after compression. `npm run check` measures it. `street.json`, `postboxes.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
+- A place's map, photos and trees can be at most 10 MB, counted after compression. `npm run check` measures it. `street.json`, `furniture.json`, `signs.json`, `postboxes.json`, `road-facts.json`, `about.json` and `sights.json` load later or are tiny on the site, so they don't count, but each can be at most 6 MB before compression.
 
 ## List its five landmarks
 

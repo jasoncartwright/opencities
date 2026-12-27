@@ -54,3 +54,13 @@ test("cars brake for someone in their lane, and drive on afterward", () => {
   assert.equal(clearAhead([{ x: 20, y: 9, z: 0, r: 0.35 }], 0, 0, 0, 1, 0), Infinity);
   assert.equal(clearAhead([{ x: -5, y: 0, z: 0, r: 0.35 }], 0, 0, 0, 1, 0), Infinity);
 });
+
+test("a street sign finds no room beside a postbox, a lamp or a trunk, and looks again when the postboxes change", () => {
+  const things = thingsOf(() => 0, roadsOf([]));
+  const before = things.revision;
+  assert.equal(things.clear(5, 5), true);
+  things.box([{ x: 5, z: 5.5, r: 0.25, tall: 1.6 }]);
+  assert.equal(things.clear(5, 5), false);
+  assert.notEqual(things.revision, before);
+  assert.equal(things.clear(5, 8), true);
+});

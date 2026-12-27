@@ -341,6 +341,10 @@ export const flatFragment = /* glsl */ `
   #endif
   ${sand}
   void main() {
+    #ifdef SUNKEN
+    // From the floor of a dry dock, which is below the sea, this layer would hide the sky.
+    if (cameraPosition.y < vPos.y) discard;
+    #endif
     vec3 c = uColor;
     #ifdef SHORE
     // Where the picture on the hills has a beach. Its edge fades into the empty sea, which is taken out.

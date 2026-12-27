@@ -185,6 +185,10 @@ test("a bridge's measured heights carry the map's road, and its own piers replac
   const lay = (more) => layOut(solved, { wet: () => false, h: 4200, clip: clipLine, simplify, ...more }).posts.map(([x]) => Math.abs(x / 2));
   assert.ok(lay({}).some((x) => x < 150));
   assert.ok(lay({ held }).length > 0 && lay({ held }).every((x) => x >= 149));
+  // With houses along the road, it reaches under them, but only on the bridge that says so.
+  const widest = (more) => Math.max(...layOut(solved, { wet: () => false, h: 4200, clip: clipLine, simplify, held: heldBy([{ road: { ...road, along: [[...at(-260, 0), 12], ...road.along.slice(1, -1), [...at(260, 0), 12]], ends: [at(-255, 0), at(255, 0)], ...more } }], p) }).decks.map(([w]) => w));
+  assert.equal(widest({ across: 27 }), 27);
+  assert.ok(widest({}) < 20);
 });
 
 test("the streets at both ends of a measured bridge follow its line, and a road underneath doesn't", () => {

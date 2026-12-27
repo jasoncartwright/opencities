@@ -27,6 +27,8 @@ import { roadsOf } from "./roads.ts";
 import { type ShopFile, shopsOf } from "./shops.ts";
 import { thingsOf } from "./things.ts";
 import { streetNear } from "./street-near.ts";
+import type { Furniture, streetFurniture } from "./street-furniture.ts";
+import type { SignFile, streetSigns } from "./street-signs.ts";
 import { leavesOf } from "./leaves.ts";
 import { streetsOf } from "./streets.ts";
 import { PACE, type Roam, strideOf } from "./headset.ts";
@@ -39,7 +41,7 @@ export type StreetLoading = {
   solids(x: number, z: number): Solid[];
   placed(): void;
 };
-type Setting = { tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** One jump goes less high here than in nature. */ urban: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; /** Which place this is, such as `gb/london`, and what the map says about each street, for the plates on corners. */ id: string; roadFacts: () => Promise<{ road: (i: number) => { name?: string } | undefined } | null>; /** The place's postboxes. */ postboxes?: Promise<BoxFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number] };
+type Setting = { furniture?: Furniture; signs?: { fonts: string; read: () => Promise<SignFile> }; tunnels?: Tunnel[]; pits?: Pit[]; street?: StreetLoading; cancelled?: () => boolean; city: Awaited<ReturnType<typeof buildCity>>; solids: Solid[]; decks: Deck[]; floors?: Deck[]; deckPaths?: DeckPaths; renderer: THREE.WebGLRenderer; green: number[][]; roads: [width: number, ...line: number[]][]; reach: number; /** The highest ground on the map, in meters. */ highest: number; /** People drive on the left here. */ left: boolean; /** One jump goes less high here than in nature. */ urban: boolean; /** The place's shops, and where a latitude and longitude are in the scene. */ shops: Promise<ShopFile | null>; /** Which place this is, such as `gb/london`, and what the map says about each street, for the plates on corners. */ id: string; roadFacts: () => Promise<{ road: (i: number) => { name?: string } | undefined } | null>; /** The place's postboxes. */ postboxes?: Promise<BoxFile | null>; spot: (at: [number, number]) => readonly [x: number, z: number] };
 /** Where someone starts, in the scene's meters. */
 export type Start = { x: number; z: number; facing: number; /** Stands right there, instead of beside the nearest street. */ exact?: boolean; /** How far they look down at first. */ rise?: number; /** Starts hovering in the air at this height, instead of on the ground. */ high?: number; /** At exactly that height, where someone else was, and on the ground if that is where it is. */ hold?: boolean };
 /** Where a flight to a landmark goes: first to a spot with a clear view of it, then toward its middle, `cx` and `cz`, until `left` meters are gone. `cy` is the height of its middle. `over` is the height that clears the buildings on the way, and `peak` the hills. */
@@ -54,7 +56,7 @@ export type Doing = { driving: boolean; hovering: boolean; /** Well above the gr
 export type Passing = { x: number; y: number; z: number; held: string[]; way: Way; coat: PaintName; /** Which raised road they are on, counted from the lowest, and how many are there. */ deck: { level: number; of: number } | null } & Record<"yaw" | "pitch" | "turn" | "away" | "rising" | "above" | "close" | "jumps" | "from" | "speed" | "sideways" | "forward" | "pace" | "onward" | "ahead", number> & Record<"air" | "soaring" | "high" | "diving" | "pack", boolean>;
 
 /** Someone in the city, on foot or on something to ride, seen from behind, through their own eyes, or circled. */
-export async function explorer({ tunnels = [], pits, city, renderer, solids, decks, floors, deckPaths, green, roads, reach, highest, shops: file, id, roadFacts, postboxes, spot, left, urban, street, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
+export async function explorer({ furniture, signs, tunnels = [], pits, city, renderer, solids, decks, floors, deckPaths, green, roads, reach, highest, shops: file, id, roadFacts, postboxes, spot, left, urban, street, cancelled = () => false }: Setting, folder: string, name: string, start: Start) {
   const motorDecks = deckPaths ? decks.filter((_, i) => !deckPaths[i] || deckPaths[i] === "lanes") : decks;
   let walk: number[][] | undefined;
   void file.then((f) => { walk = f?.paths?.walk; });
@@ -235,7 +237,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
   let shops: ReturnType<typeof shopsOf> | null = null, plates: ReturnType<typeof platesOf> | null = null, lens: THREE.PerspectiveCamera | null = null;
   // Signs go up when the list arrives. Without it, the streets work as before.
   const plated = PLATED[id];
-  void Promise.all([file, plated ? roadFacts().catch(() => null) : null, plated?.other?.areas().catch(() => null)]).then(([f, facts, areas]) => {
+  const paths = Promise.all([file, plated ? roadFacts().catch(() => null) : null, plated?.other?.areas().catch(() => null)]).then(([f, facts, areas]) => {
     if (closed()) return;
     // Plates first, so that shop signs leave them room.
     if (facts && plated) {
@@ -244,14 +246,26 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       if (style.post) posts.named(plates.posts);
     }
     if (!f) return;
+    shops = shopsOf(city.scene, walls, net, f, spot, surface, city.closeUp.small, plates?.around);
     if (f.paths) {
       streets.paths(f.paths);
-      posts.keepClear(roadsOf([...f.paths.cycles, ...f.paths.blue, ...f.paths.walk]));
+      const net = roadsOf([...f.paths.walk, ...f.paths.cycles, ...f.paths.blue]);
+      posts.keepClear(net);
+      return { net, walks: f.paths.walk.length };
     }
-    shops = shopsOf(city.scene, walls, net, f, spot, surface, city.closeUp.small, plates?.around);
   });
   let mail: ReturnType<typeof postboxesOf> | null = null;
   void postboxes?.then((f) => { if (f && !closed()) mail = postboxesOf(city.scene, net, walls, surface, id, f, spot, things.box); });
+  let items: ReturnType<typeof streetFurniture> | undefined;
+  if (furniture) void Promise.all([import("./street-furniture.ts"), furniture.read(), file]).then(([{ streetFurniture }, f, street]) => {
+    // Walking streets come first, because `walks` counts them.
+    const p = street?.paths, paths = p && { net: roadsOf([...p.walk, ...p.cycles, ...p.blue]), walks: p.walk.length };
+    if (!closed()) items = streetFurniture(city.scene, walls, net, things, f, spot, surface, city.closeUp.small, furniture, city.country, street?.shops ?? [], paths);
+  }).catch((e) => { if (!closed()) console.warn("Street furniture:", e); });
+  let names: ReturnType<typeof streetSigns> | undefined;
+  if (!plated && signs) void Promise.all([import("./street-signs.ts"), signs.read(), paths]).then(([{ streetSigns }, f, paths]) => {
+    if (!closed() && f.corners.length) names = streetSigns(city.scene, walls, net, things, f, spot, surface, city.closeUp.small, signs.fonts, paths);
+  }).catch((e) => { if (!closed()) console.warn("Street signs:", e); });
   const caster = new THREE.Raycaster();
   const poseCar = (dt: number, floor: number, hovering: boolean, boost: boolean, wheel: number, pedaling = false) => {
     const ground = (o: number) => world.floor(at.x + Math.sin(turn) * o, at.y, at.z + Math.cos(turn) * o), rise = ground(drive.half) - ground(-drive.half);
@@ -452,7 +466,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       if (!shops || !lens) return null;
       caster.setFromCamera(new THREE.Vector2(x, y), lens);
       const r = caster.ray, o = r.origin, d = r.direction;
-      return shops.under(r, (far) => { const wall = pick(r, world.between(o.x, o.z, o.x + d.x * far, o.z + d.z * far)); return Boolean(wall) && distanceTo(r, wall!) < far; });
+      return shops.under(r, (far) => { const wall = pick(r, world.between(o.x, o.z, o.x + d.x * far, o.z + d.z * far).filter((s) => !s.site)); return Boolean(wall) && distanceTo(r, wall!) < far; });
     },
     /** Hands the person to someone with a headset, or back to the keys. They go on foot, and whoever is in the air stays there. */
     embody(asks: Roam | null) {
@@ -619,6 +633,8 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       plates?.follow(renderer, at.x, at.z, street ? contact : undefined);
       shops?.follow(renderer, at.x, at.z, street ? contact : undefined);
       mail?.follow(at.x, at.z, street ? contact : undefined);
+      names?.follow(renderer, at.x, at.z, contact);
+      items?.follow(at.x, at.z, contact);
       lens = camera;
       const coupe = driving && !car!.seat;
       lamp.step(coupe);
@@ -656,7 +672,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       const far = ((driving && drive.cycling ? 6.2 : sitting ? 7.4 + (driving ? Math.max(0, drive.along(turn)) * 0.022 : 0) : 4.6) + 5 * Math.sqrt(above)) * (1 - 0.4 * close), down = Math.min(1.2, pitch + above * 0.12);
       const back = new THREE.Vector3(...(still() ? backOf(spin.yaw, spin.pitch) : backOf(yaw, down))), want = still() ? spin.far : far;
       ray.set(aim, back);
-      const wall = pick(ray, world.between(at.x, at.z, at.x + back.x * (want + 0.5), at.z + back.z * (want + 0.5))), hit = new THREE.Vector3();
+      const wall = pick(ray, world.between(at.x, at.z, at.x + back.x * (want + 0.5), at.z + back.z * (want + 0.5)).filter((s) => !s.site)), hit = new THREE.Vector3();
       let room = want;
       if (wall) { const d = distanceTo(ray, wall); if (d < room + 0.4) room = Math.max(0.15, d - 0.4); }
       // The camera stops at the inside of a tunnel wall unless the ray goes out a portal.
@@ -696,7 +712,7 @@ export async function explorer({ tunnels = [], pits, city, renderer, solids, dec
       bubble.step(dt, head, eye);
       return aim;
     },
-    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); lamp.dispose(); avatar.dispose(); car?.dispose(); leaves.dispose(); streets.dispose(); posts.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); },
+    leave() { if (gone) return; finish(false); gone = true; moving++; asked++; city.obey(null); others?.dispose(); bubble.dispose(); label.dispose(); lamp.dispose(); avatar.dispose(); car?.dispose(); leaves.dispose(); streets.dispose(); posts.dispose(); shops?.dispose(); plates?.dispose(); mail?.dispose(); names?.dispose(); items?.dispose(); },
   };
 }
 

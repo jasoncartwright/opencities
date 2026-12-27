@@ -33,6 +33,9 @@ export const groundStep = (center) => cityAt(center)?.step ?? null;
 /** Whether raised railways are drawn as well as raised roads. */
 export const raisesRails = (center) => Boolean(cityAt(center)?.rails);
 
+/** Where this city's ground is drawn finer, such as between quay walls, and what reads it. */
+export const finerIn = (center) => cityAt(center)?.finer ?? null;
+
 /** How many of the trees at a spot are palms, from 0 to 1, for trees whose species nobody recorded. */
 export const palmsIn = (center) => cityAt(center)?.palms ?? null;
 
@@ -40,6 +43,9 @@ export const palmsIn = (center) => cityAt(center)?.palms ?? null;
 export const arcadesIn = (center) => cityAt(center)?.arcades ?? [];
 /** Whether lawns that the map draws as a relation, with gaps for roads and buildings, are read too. */
 export const lawnsIn = (center) => Boolean(cityAt(center)?.lawns);
+
+/** Dry docks that stay full of water, such as one with a museum ship in it, by map id. */
+export const floodedIn = (center) => cityAt(center)?.flooded ?? [];
 
 /** Local roof estimates for buildings without detailed sections. */
 export const typicalRoofIn = (center) => cityAt(center)?.typicalRoof;

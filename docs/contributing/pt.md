@@ -22,7 +22,7 @@ O jeito mais fácil é deixar sua IA preparar tudo. Copie um prompt de [openciti
 2. **Uma pessoa** olha o resultado em 3D.
 3. Depois de aceito, ele aparece no opencities.dev, e seu nome de usuário do GitHub entra na página de colaboradores.
 
-**Revisamos no máximo 5 pull requests de cidades, 5 de edifícios e 2 do aplicativo inteiro por pessoa por dia,** para que todos tenham a sua vez. Você pode abrir mais, e o restante espera até o dia seguinte. É do aplicativo inteiro o que muda o visualizador, o site ou outro código usado por todas as cidades, mesmo que venha com uma cidade.
+**Abra quantos pull requests de cidades e edifícios quiser.** Do aplicativo inteiro, revisamos no máximo 2 por pessoa por dia, e o restante espera até o dia seguinte. É do aplicativo inteiro o que muda o visualizador, o site ou outro código usado por todas as cidades, mesmo que venha com uma cidade.
 
 ## Boas primeiras contribuições
 

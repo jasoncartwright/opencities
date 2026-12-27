@@ -99,13 +99,13 @@ The order matters: when two of them pull against each other, the higher one wins
 - **Claim it first.** Assign the pull request to yourself on GitHub before you start, so nobody reviews the same one twice. Skip one that is assigned to somebody else.
 - **Never merge your own.** Ask one of the others.
 - **First-time contributors go first.** Where you can, take a pull request from somebody with nothing merged yet before the others. This changes only the order: every rule on this page still applies.
-- **Review at most 5 cities, 5 buildings and 2 app-level changes a day from one contributor,** counting what all of us reviewed, merged or not, so everyone gets a turn. The three don't share: somebody who used up their cities can still have 5 buildings reviewed.
+- **There is no limit for cities and buildings** (William, December 27, 2026). **Review at most 2 app-level changes a day from one contributor,** counting what all of us reviewed, merged or not, so everyone gets a turn.
   - **City:** a new place, or a change to a whole place, such as its streets.
   - **Building:** only buildings, landmark models or businesses in a place that is already live.
   - **App-level:** it changes the engine, the site or other code that every city uses, also when it comes with a city.
-  - **When somebody has reached a limit,** their other pull requests of that kind stay unassigned until the next day. That says nothing about their quality. Take one from somebody who still has room.
-  - **Never sit idle because of a limit.** If nothing within the limits is left for you, take one that is over, from a first-time contributor first. The limit doesn't hold back its merge either: a clear go is merged right away, without waiting for the next day.
-  - **William's own sessions may review over the limits.** The limits are for contributors' turns, and he decides how many his sessions on his Mac take.
+  - **When somebody has reached the limit,** their other app-level pull requests stay unassigned until the next day. That says nothing about their quality.
+  - **Never sit idle because of the limit.** If nothing else is left for you, take one that is over, from a first-time contributor first. The limit doesn't hold back its merge either: a clear go is merged right away, without waiting for the next day.
+  - **William's own sessions may review over the limit.** It is for contributors' turns, and he decides how many his sessions on his Mac take.
   - **To count,** this lists what somebody had merged today. Add the ones that we sent back with questions:
 
     ```sh
@@ -169,7 +169,7 @@ Decide which kind it is before you start, because each has its own review.
 | Kind | What it changes | How it is reviewed |
 | --- | --- | --- |
 | **A building** | One building, landmark model or business in a place that is already live, with no effect on anything else | The fast lane below. No speed test, no live check and two pictures. Several are reviewed and merged together. A cloud session can do it |
-| **A city** | A new place, or a large change to one | Every check under the six principles. Up to 5 places from one contributor [go together](#up-to-5-places-together). A cloud session can do it |
+| **A city** | A new place, or a large change to one | Every check under the six principles. Several places from one contributor can [go together](#several-places-together). A cloud session can do it |
 | **The whole site** | Code, or anything else that other places can feel | Every check under the six principles, on your own computer. Merge it when the recommendation is very clear, as "What you can decide yourself" says. Never review or merge it in a cloud session |
 
 When in doubt, take the slower kind.
@@ -204,9 +204,9 @@ When it is good, `npm run finish -- 31` does the rest. It merges the newest `mai
 
 It works for one full review at a time. Groups of places, and several pull requests that only change buildings, are merged by hand, as below.
 
-## Up to 5 places together
+## Several places together
 
-Review up to 5 places from one contributor together, and put them live at once. A change to a function that other places use goes alone.
+Review several places from one contributor together, and put them live at once. Take only as many as you can check carefully in one go. A change to a function that other places use goes alone.
 
 1. **Read every one first:** its description, comments, code, licenses, and anything private. If one has a problem, leave it out, ask the contributor, and go on with the rest
 2. **Make one worktree from the newest `main`.** Merge the newest commit of each pull request into it, one merge each, as in the fast lane below: `git merge --no-ff COMMIT -m "Merge pull request #56 from USERNAME/BRANCH" -m "TITLE"`

@@ -13,6 +13,8 @@
   "explore": "Explore other cities",
   "back": "Back to {place}",
   "unnamed": "Unnamed building",
+  "site": "Construction site",
+  "site.note": "The map shows building work here. The fence, crane and rubble are only an illustration.",
   "search": "Search places",
   "search.all": "Search a city, park, building or shop",
   "search.hint": "Is your city here?",
