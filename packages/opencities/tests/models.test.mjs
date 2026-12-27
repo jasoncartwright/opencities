@@ -8,6 +8,7 @@ import { buildScene } from "../src/builder/scene.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
 import { checkModel, lowestOf, outlinesOf } from "../src/check.mjs";
 import * as THREE from "three";
+import { worldOf } from "../src/engine/explore/collide.ts";
 import { pick, solidsOf } from "../src/engine/pick.ts";
 
 // Points are written in meters east and north of the center.
@@ -186,6 +187,18 @@ test("a bridge's measured heights carry the map's road, and its own piers replac
   assert.ok(lay({ held }).length > 0 && lay({ held }).every((x) => x >= 149));
 });
 
+test("the streets at both ends of a measured bridge follow its line, and a road underneath doesn't", () => {
+  // The map calls only the middle 200 m a bridge, and the model is 300 m long.
+  const road = { height: 20, width: 20, ends: [at(-150, 0), at(150, 0)], along: [[...at(-200, 0), 15], [...at(-150, 0), 18], [...at(0, 0), 20], [...at(150, 0), 18], [...at(200, 0), 15]] }, along = heightsAlong([{ road }], p);
+  const way = (points, tags = {}) => ({ type: "way", tags: { highway: "primary", ...tags }, nodes: points.map(String), geometry: points.map(([x, y]) => p.from([x * 2, y * 2])) });
+  const ways = [way([[-900, 0], [-100, 0]]), way([[-100, 0], [100, 0]], { bridge: "yes", layer: "1" }), way([[100, 0], [900, 0]]), way([[130, -500], [130, 500]], { layer: "-1" })];
+  const most = (r, x, y) => Math.max(...r.lines.filter((l) => (y ? l.layer < 0 : l.layer >= 0)).flatMap((l) => l.path.filter((v) => Math.hypot(r.V[v].x - x, r.V[v].y - y) < 9).map((v) => Math.abs(r.h[v] - (y ? 0 : along(r.V[v].x, 0) ?? r.h[v])))));
+  const to = (q) => p.to(q).map((v) => v / 2), before = levels(ways, { to, seen: along }), after = levels(ways, { to, seen: along, along });
+  assert.ok(most(before, -150, 0) > 1, "without it, the street is lower than the model's end");
+  for (const x of [-190, -150, -110, 0, 110, 150, 190]) assert.ok(most(after, x, 0) < 0.4, `${x} m from the middle`);
+  assert.ok(most(after, 130, 40) < 0.1, "the road underneath stays down");
+});
+
 test("trees that fill a park evenly stay off a model's low terrace", () => {
   const ring = [[-150, -150], [150, -150], [150, 150], [-150, 150], [-150, -150]].map(([e, n]) => { const [lat, lon] = at(e, n); return { lat, lon }; });
   const wood = { type: "way", id: 9, tags: { natural: "wood" }, geometry: ring }, spot = at(0, 0);
@@ -219,4 +232,7 @@ test("a bridge's model says how wide people can walk beside its road", () => {
   floorsOver([{ road }], p, roads, undefined);
   assert.deepEqual(roads.map((d) => d[0]), [11, 9, 11, 11, 14]);
   assert.equal(floorsOver([{}], p, decks, undefined), undefined);
+  // It ends straight, where another path has a round end, so nobody walks on the air in front of the bridge.
+  const flat = [[14, 0, 0, 20, 100, 0, 20]], on = (paths, x) => worldOf([], () => 0, flat, undefined, [], [], paths).floor(x, 10, 0);
+  assert.deepEqual([on({ 0: "model" }, 25), on({ 0: "model" }, 49), on({ 0: "model" }, 53), on({ 0: "walk" }, 53)], [10, 10, 0, 10]);
 });

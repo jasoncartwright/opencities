@@ -71,9 +71,9 @@ function crossingsOf(segs) {
 
 /**
  * Heights for a map's roads. `ways` are OpenStreetMap ways with their `nodes`, `to` turns a position into meters east and north, `ground` and `wet` answer for such a point,
- * and `known` lists bridges whose height over the water somebody has written down. One that is `whole` has no gaps, even where the map leaves out that a stretch is a bridge. `seen` gives a measured height near a point, null where there is none, or undefined outside the map, and is told what was expected. Where it is `sure`, every bridge is measured, also one that seemed to lie on the ground.
+ * and `known` lists bridges whose height over the water somebody has written down. One that is `whole` has no gaps, even where the map leaves out that a stretch is a bridge. `seen` gives a measured height near a point, null where there is none, or undefined outside the map, and is told what was expected. Where it is `sure`, every bridge is measured, also one that seemed to lie on the ground. `along` gives the height that a bridge's model measured, which goes on over the streets that lead up to it.
  */
-export function levels(ways, { to, ground = () => 0, wet = () => false, known = [], seen }) {
+export function levels(ways, { to, ground = () => 0, wet = () => false, known = [], seen, along }) {
   const V = [], ids = new Map(), all = [];
   const vert = (x, y) => V.push({ x, y, g: ground([x, y]), out: [] }) - 1;
   const node = (q, id) => { if (!ids.has(id)) ids.set(id, vert(...to(q))); return ids.get(id); };
@@ -230,6 +230,11 @@ export function levels(ways, { to, ground = () => 0, wet = () => false, known = 
     for (const c of rules) if (scan.has(c.hi) && scan.has(c.lo) && scan.get(c.hi) - scan.get(c.lo) < LEAST) for (const v of walk(V, [c.lo], wide[c.hi] / 2 + 12).keys()) if (scan.has(v) && scan.get(c.hi) - scan.get(v) < LEAST) under.set(v, Math.min(under.get(v) ?? Infinity, Math.max(V[v].g, scan.get(c.hi) - CLEAR)));
     for (const v of under.keys()) scan.delete(v);
     for (const [v, up] of passing(V, under, scan)) base[v] = up;
+    // The map calls only the middle of a bridge a bridge. The streets that carry on from it follow the measured line too, so nobody meets a step where a model begins. A road underneath doesn't join it there, and a footpath that is higher already climbs to somewhere else.
+    if (along) for (const list = [...scan.keys()].filter((v) => along(V[v].x, V[v].y) != null); list.length;) {
+      const a = list.pop();
+      for (const [b, d, l] of V[a].out) { const up = scan.has(b) ? null : along(V[b].x, V[b].y); if (up != null && (l.width >= 6 || up > h[b] - 0.5) && Math.abs(up - scan.get(a)) <= 0.5 + STEEPEST * d) { scan.set(b, Math.max(up, V[b].g)); list.push(b); } }
+    }
     for (const [v, up] of scan) { base[v] = up; fixed[v] = 1; }
     solve();
   }

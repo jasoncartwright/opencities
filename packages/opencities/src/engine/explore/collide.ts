@@ -8,7 +8,7 @@ const CELL = 32;
 const STEP = 0.6;
 /** On a roof, people also get over its low edge and up its slope, even when running. */
 const CLIMB = 1.6;
-type Piece = { ax: number; ay: number; az: number; bx: number; by: number; bz: number; half: number; prevX: number; prevZ: number; nextX: number; nextZ: number };
+type Piece = { ax: number; ay: number; az: number; bx: number; by: number; bz: number; half: number; prevX: number; prevZ: number; nextX: number; nextZ: number; square: boolean };
 export type World = ReturnType<typeof worldOf>;
 
 const inside = (s: Solid, x: number, z: number) => {
@@ -51,7 +51,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
   for (const [index, [width, ...l]] of decks.entries()) if (width >= 2) for (let i = 0; i + 5 < l.length; i += 3) {
     const p = { ax: l[i] / 2, az: -l[i + 1] / 2, ay: l[i + 2] / 2, bx: l[i + 3] / 2, bz: -l[i + 4] / 2, by: l[i + 5] / 2, half: width / 2 + (paths?.[index] ? 0 : 0.8),
       prevX: i ? l[i - 3] - l[i] : 0, prevZ: i ? l[i + 1] - l[i - 2] : 0,
-      nextX: i + 8 < l.length ? l[i + 6] - l[i + 3] : 0, nextZ: i + 8 < l.length ? l[i + 4] - l[i + 7] : 0 };
+      nextX: i + 8 < l.length ? l[i + 6] - l[i + 3] : 0, nextZ: i + 8 < l.length ? l[i + 4] - l[i + 7] : 0, square: paths?.[index] === "model" };
     put(roads, p, Math.min(p.ax, p.bx) - p.half, Math.min(p.az, p.bz) - p.half, Math.max(p.ax, p.bx) + p.half, Math.max(p.az, p.bz) + p.half);
   }
   const at = <T>(from: Map<string, T[]>, x: number, z: number): T[] => from.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
@@ -65,6 +65,8 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
       // of the same road, follow its slope instead of standing on the higher end.
       if (t === 0 && (x - r.ax) * r.prevX + (z - r.az) * r.prevZ > 0) continue;
       if (t === 1 && (x - r.bx) * r.nextX + (z - r.bz) * r.nextZ > 0) continue;
+      // A model's paving ends straight, so nobody walks on the air in front of it.
+      if (r.square && ((t === 0 && !r.prevX && !r.prevZ && (x - r.ax) * dx + (z - r.az) * dz < 0) || (t === 1 && !r.nextX && !r.nextZ && (x - r.bx) * dx + (z - r.bz) * dz > 0))) continue;
       const high = r.ay + (r.by - r.ay) * t;
       if (high > up && high <= y + STEP && Math.hypot(r.ax + dx * t - x, r.az + dz * t - z) <= r.half) up = high;
     }
