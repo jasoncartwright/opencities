@@ -24,8 +24,8 @@ scene.decks = scene.decks.map((deck, i) => {
   return line;
 });
 
-// North of Blackfriars Bridge the road splits in two before the junction. The map has nothing between the two sides, so people fell through there. Two strips close it, too narrow for traffic.
-for (const strip of [[7.5, 2718, 1307, 28.1, 2714, 1328, 27.3], [7.5, 2734, 1307, 28.1, 2731, 1332, 27.3]]) {
+// North of Blackfriars Bridge the road splits in two before the junction. The map has nothing between the two sides, so people fell through there. Three strips close it, too narrow for traffic: two south of the street that crosses there, and one north of it, as far as the point where the two sides meet.
+for (const strip of [[7.5, 2718, 1307, 28.1, 2714, 1328, 27.3], [7.5, 2734, 1307, 28.1, 2731, 1332, 27.3], [8.5, 2722, 1340, 27.1, 2726, 1347, 27, 2732, 1358, 26.7, 2739, 1376, 26.2, 2743, 1386, 26]]) {
   if (scene.decks.some((d) => String(d) === String(strip))) continue;
   scene.decks.push(strip);
   scene.deckColors?.push("");
