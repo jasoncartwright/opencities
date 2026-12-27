@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { COAST, EMPTY, pointsAround } from "./belfast.mjs";
+import { belfastPhoto as coastPhoto, COAST, EMPTY, pointsAround } from "./belfast.mjs";
 import { fromIrishGrid } from "./dublin.mjs";
 import { EARTH, METERS } from "./geo.mjs";
 import { cacheDir, getBytes } from "./net.mjs";
@@ -11,7 +11,7 @@ import { filesIn } from "./poland.mjs";
 import { fitRoofs } from "./prague.mjs";
 
 export const CAUSEWAY = [55.07, -6.8, 55.38, -6.27];
-export { COAST };
+export { COAST, coastPhoto };
 export const TOWNS = { name: "Land & Property Services, OSNI Open Data: River Basin LIDAR 2010 and 10 m DTM, edited by OpenCities", license: "OGL-UK-3.0", url: "https://www.opendatani.gov.uk/dataset/osni-open-data-river-basin-lidar-2010-dtms-and-dsms", notice: "Contains public sector information licensed under the terms of the Open Government Licence v3.0." };
 
 export const CAUSEWAY_PHOTO = { name: "Department of Agriculture, Environment and Rural Affairs (DAERA) and Bluesky, 2021 NI 3D Coastal Survey. Away from the coast, contains modified Copernicus Sentinel data 2025", license: "OGL-UK-3.0; Copernicus Sentinel data terms (free, full and open)", url: "https://www.arcgis.com/home/item.html?id=9c0fd3d15cfd446a9678cd6ea4d54dc7" };
