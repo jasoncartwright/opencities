@@ -46,6 +46,8 @@ The trees seen while roaming adapt Jetpack City's `src/scene/flora` geometry, gr
 - [ambientCG](https://ambientcg.com/) (CC0): `LeafSet010` for both sizes of lobed leaf, `LeafSet024` for the oval leaves and `LeafSet022` for the glossy leaves.
 - The cedar spray in `tools/plants/cards.mjs` and the feather palm, monkeypod and ficus in `tools/plants/palms.mjs` are drawn, not scans. The palm is not a scanned fern.
 
+The rooms seen through shop windows, how we choose them by trade and the awnings above them are adapted from Jetpack City.
+
 MIT License
 
 Copyright (c) 2026 dannomayernotabot

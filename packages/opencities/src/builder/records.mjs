@@ -79,6 +79,13 @@ export const stonesIn = (center) => cityAt(center)?.stones ?? null;
 /** A canopy survey estimates crowns rather than locating individual trunks. */
 export const treePlacementIn = (center) => cityAt(center)?.trees?.place;
 
+
+/** How many floors a building has, by map id, where the map's own height is plainly a mistake. Null means that nobody knows, so it gets the usual height for its size. */
+export const trueFloorsIn = (center) => cityAt(center)?.trueFloors ?? {};
+
+/** Whether a building without a height is compared only with its own kind, as `towers` in `LOCAL` does for a whole country. */
+export const comparesKinds = (center) => Boolean(cityAt(center)?.towers);
+
 /** The satellite picture that shows how green a city without open aerial photos is, or undefined. */
 export const greeneryIn = (center) => cityAt(center)?.greenery;
 

@@ -132,6 +132,7 @@ OpenCities takes no side on which country a place belongs to. The same rule hold
 | `site/` | opencities.dev (Next.js) |
 | `site/scripts/maps.mjs` | Sends each place's large files to file storage when opencities.dev is built, and only those that changed. It does nothing unless `MAPS_URL` is set, so forks, local copies and pull requests need no keys. See "Storage and hosting" in [docs/shared-map.md](docs/shared-map.md) |
 | `site/src/lib/github.ts` | Asks GitHub about claims and merged pull requests, for the site. It works without a token. opencities.dev sets `GITHUB_TOKEN`, which only reads public repositories, because GitHub answers few requests without one |
+| `site/src/lib/merged.ts`, `site/scripts/merged.mjs` | Saves the list of merged pull requests each time the site is built, so the certificates also work when GitHub refuses to answer. An empty or broken list is never saved |
 | `site/src/lib/claims.ts` | Reads which places people are building now from the open issues and pull requests, for the search and the list of places |
 | `site/src/lib/find.ts`, `site/src/components/finds.ts` | What the search finds besides places: the five landmarks of every place, and the buildings, streets and shops of the city on the screen, also with a typing mistake. It all happens in the browser. **Never send what someone types anywhere**, because the privacy page promises that. `site/scripts/prepare.mjs` makes the lists: `shops.json` for each place and one `landmarks/<language>.json` for all of them. They load only once someone types |
 | `site/src/i18n/` | Every word on the site, one file per language |
@@ -276,6 +277,7 @@ So a city can have many detailed landmarks and still open quickly. `places/gb/lo
 A place with a `rails.json` has tracks with their beds, slopes, bridges, wires and platforms, and trains that run on them. The viewer loads the file and `engine/rails.ts` only after the first view is up, so they don't slow the opening down. A place without the file loads neither.
 
 - **`npm run trains` makes the file** from OpenStreetMap: tracks, platforms, lines with their colors, directions and stops. `npm run new` runs it too. To correct a line or a track, fix it on OpenStreetMap and run the command again. "Trains" in `BUILDING.md` says how it works.
+- **People can walk on it.** Platforms, banks and railway bridges hold whoever roams, in every place with a `rails.json`, also one that a script made (`engine/footing.ts`).
 - **What it estimates:** how high bridges and viaducts are, what the trains look like, and how often they run, unless the map gives a line's `interval`. So never call it a timetable that people can travel by.
 - **Trams aren't drawn,** because their tracks lie in the street with the cars.
 - **A place can have a script of its own instead,** and then the command leaves its file alone. `places/pl/warsaw` is the example. `site/scripts/art/warsaw-rails.mjs` makes its file from OpenStreetMap's tracks and the survey office's ground heights. What it can't read from a map is in `warsaw-rails.json` beside it: where the stations are, what the trains look like, and which stations each route calls at.
@@ -485,7 +487,9 @@ A change to walls, trees, cars or the ground is also seen from the street. Press
 
 ## Before you open a pull request
 
-**A small change to one place, such as a building, merges by itself** once GitHub's checks pass, unless it is your person's first contribution. Nobody may look at it before it is live, so check it well. [The exact rules](docs/reviewing.md#small-changes-merge-by-themselves)
+**A small change to one place, such as a building, merges by itself** once GitHub's checks and Claude's review pass, also when it is your person's first contribution. Nobody may look at it before it is live, so check it well. [The exact rules](docs/reviewing.md#small-changes-merge-by-themselves)
+
+**Claude reads every new version** by the rules in [.github/claude-review.md](.github/claude-review.md), usually within the hour, and comments only when something is unclear or has to change. Read that page before you open the pull request. If it asks for a change, push a fix, and it reads the new version by itself. If it is wrong, say so in a comment, and a person decides. Until then, nobody else looks at a city or a building that it stopped.
 
 For a place, `npm run ready -- us/portland` does steps 1, 2 and 5 and tells you what is left.
 
@@ -510,7 +514,7 @@ Clean up as soon as your work is in `main` and its check on GitHub has passed. D
 4. **Remove the worktree,** if you made one, from another folder: `git worktree remove ../opencities-sydney`. If it refuses, find out why instead of forcing it.
 5. **Delete the branch** on your computer with `git branch -d your-branch`, and on GitHub with `git push origin --delete your-branch`. Use `-D` only after a squashed pull request that you checked in step 1.
 
-**Reviewing someone else's pull request?** Follow the checklist in [docs/reviewing.md](docs/reviewing.md). It starts with the three kinds of pull request: a building takes the fast lane and can be batched, a city gets the full review in one session at a time, and a change to the whole site gets the full review, never in a cloud session. A clear go is merged without asking William, and "What you can decide yourself" there lists what still goes to him.
+**Reviewing someone else's pull request?** Follow the checklist in [docs/reviewing.md](docs/reviewing.md). It starts with the three kinds of pull request: most buildings merge by themselves and the others take the fast lane together, a city gets the full review in one session at a time, and a change to the whole site gets the full review, never in a cloud session. A clear go is merged without asking William, and "What you can decide yourself" there lists what still goes to him.
 
 **If you merged someone else's pull request for a maintainer,** finish these too, without waiting to be asked:
 

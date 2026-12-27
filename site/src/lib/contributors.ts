@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { type Listed, REPO } from "./brand";
 import { withoutCountry } from "./countries.ts";
 import { github } from "./github.ts";
+import { isGood, type Pull, readMerged, SAVED } from "./merged.ts";
 import { pathOf } from "./language.ts";
 import { allPlaces } from "./places";
 import { type Changed, ownOf, plain, tell, type Works } from "./pull";
@@ -11,29 +12,23 @@ type Kind = "added" | "buildings" | "bridges" | "businesses";
 type Credit = { user: string; places: Record<string, Partial<Record<Kind, number>> & { /** The building they shaped in the most detail. */ best?: { name: string } }> };
 /** What someone did for one place. */
 export type Did = Partial<Record<Kind, number>>;
-type Pull = { number: number; title: string; merged_at: string | null; user: { login: string; type: string } | null };
 export type Contributor = { user: string; founder: boolean; places: { place: Listed; did: Did }[]; pulls: { number: number; title: string }[]; certificates: Certificate[] };
 /** One for each merged pull request, at an address such as `gdilla/3`. Work that came without one, and the founder, have a general one. */
 export type Certificate = { user: string; /** Its address after /contributors/ and /certificates/. */ path: string; name: string; title: string; /** What they made, in one short line. */ made: string; /** The same thing said for posts. */ told: string; /** The place it leads to. */ link: string; /** That place, if there is one. */ place: Listed | null; /** The place whose 3D picture it shows. */ picture: string | null };
 
 const FOUNDER = REPO.split("/")[3], USER = /^[a-z\d][a-z\d-]{0,38}$/i;
 
-/** Every merged pull request, newest first. The version in the address asks again after each deploy. */
+/** The list saved when the site was built. Null in a copy that never saved one. */
+const saved = async () => { try { const list: unknown = await published(SAVED); return isGood(list) ? list : null; } catch { return null; } };
+/** Every merged pull request. A build uses the saved list, so its pages don't each ask GitHub. Later, failing keeps the last good page. */
 async function merged(): Promise<Pull[]> {
-  const all: Pull[] = [];
-  try {
-    for (let page = 1; page <= 20; page++) {
-      const some = await github<Pull[]>(`pulls?state=closed&per_page=100&page=${page}&v=${process.env.VERCEL_GIT_COMMIT_SHA ?? "local"}`, { next: { revalidate: 3600 } });
-      all.push(...some);
-      if (some.length < 100) break;
-    }
-  } catch (e) {
-    // While building, go on with the map's own credits. Later, failing keeps the last good page.
-    if (process.env.NEXT_PHASE !== "phase-production-build") throw e;
+  const building = process.env.NEXT_PHASE === "phase-production-build", list = building ? await saved() : null;
+  if (list) return list;
+  try { return await readMerged({ next: { revalidate: 3600 } }); } catch (e) {
+    if (!building) throw e;
     console.warn("Contributors page built without pull requests:", e);
     return [];
   }
-  return all.filter((p) => p.merged_at && p.user?.type === "User").sort((a, b) => b.merged_at!.localeCompare(a.merged_at!));
 }
 
 /** The files a merged pull request changed. They never change again, so the answer is kept for good. */
@@ -52,11 +47,11 @@ const published = (f: string) => readFile(join(/*turbopackIgnore: true*/ process
 
 const count = (n: number | undefined, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
 
-export async function contributors(): Promise<Contributor[]> {
-  const [credits, places, pulls] = await Promise.all([published("credits.json") as Promise<Credit[]>, allPlaces(), merged()]);
+export async function contributors(known?: Pull[]): Promise<Contributor[]> {
+  const [credits, places, pulls] = await Promise.all([published("credits.json") as Promise<Credit[]>, allPlaces(), known ?? merged()]);
   const people = new Map<string, Contributor>();
   const person = (user: string) => { const k = user.toLowerCase(); if (!people.has(k)) people.set(k, { user, founder: k === FOUNDER, places: [], pulls: [], certificates: [] }); return people.get(k)!; };
-  for (const p of pulls) person(p.user!.login).pulls.push({ number: p.number, title: withoutCountry(plain(p.title)) });
+  for (const p of pulls) person(p.user.login).pulls.push({ number: p.number, title: withoutCountry(plain(p.title)) });
   for (const c of credits) if (USER.test(c.user)) for (const p of places) {
     const did = c.places[p.id];
     if (!did) continue;
@@ -95,7 +90,12 @@ export async function generalOf(c: Contributor) {
 
 /** The certificate at an address such as `gdilla`, `gdilla/3` (a pull request) or `gdilla/vancouver`. */
 export async function findCertificate(path: string): Promise<Certificate | undefined> {
-  const [user, ...place] = path.toLowerCase().split("/"), people = await contributors(), person = people.find((c) => c.user.toLowerCase() === user), all = person?.certificates;
+  // Nearly all are in the saved list, so they work when GitHub refuses. Only GitHub can say that one doesn't exist.
+  const list = await saved();
+  return (list && (await certificateIn(await contributors(list), path))) ?? certificateIn(await contributors(), path);
+}
+async function certificateIn(people: Contributor[], path: string): Promise<Certificate | undefined> {
+  const [user, ...place] = path.toLowerCase().split("/"), person = people.find((c) => c.user.toLowerCase() === user), all = person?.certificates;
   if (person && place.length === 1 && /^\d+$/.test(place[0])) {
     const pull = person.pulls.find((p) => String(p.number) === place[0]);
     if (!pull) return undefined;

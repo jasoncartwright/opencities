@@ -7,6 +7,7 @@ import { readExtract, wholeWater } from "./extract.mjs";
 // What only some cities ask for is looked up here, so a new option never touches the long lines below.
 import { arcadesIn, drawsPaths, everyTreeIn, joinsHouses, lawnsIn, mostTreesIn, raisesRails, squareBlocks, stonesIn, stonyGraves, treePlacementIn } from "./records.mjs";
 import { floodedIn, roofedIn } from "./records.mjs";
+import { comparesKinds, trueFloorsIn } from "./records.mjs";
 import { surfacePassages, typicalRoofIn } from "./records.mjs";
 import { countsFromSea } from "./records.mjs";
 import { lakeShoreIn } from "./records.mjs";
@@ -254,8 +255,11 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const supports = bridges.flatMap((b) => b.towers.map((q) => p.to({ lat: q.at[0], lon: q.at[1] })));
   // A contributed bridge brings its own towers. The map may draw them as supports, or as buildings named after the bridge.
   const isSupport = (e) => (e.tags?.["bridge:support"] || bridges.some((b) => e.tags?.name?.startsWith(b.name))) && supports.some((q) => Math.hypot(...middle(outers(e)[0] ?? [[1e9, 1e9]]).map((v, i) => v - q[i])) < 120);
+  // A height that the map has plainly wrong is wrong for the building and for a section with the same id.
+  const counted = trueFloorsIn(center);
+  const tagsOf = (e) => { if (!(idOf(e) in counted)) return e.tags ?? {}; const { height, "building:levels": levels, ...rest } = e.tags ?? {}, n = counted[idOf(e)]; return n ? { ...rest, "building:levels": String(n) } : rest; };
   for (const e of map.buildings) {
-    const t = e.tags ?? {};
+    const t = tagsOf(e);
     if (isSupport(e)) continue;
     if (isUndrawn(t)) continue;
     const ring = tidy(simplify(outers(e).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? [], 0.7));
@@ -327,6 +331,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     const these = [...found, ...houses].filter((b) => b.size >= lo && b.size < hi), known = these.map((b) => heightOf(b.t, 0, home)).filter(([, how]) => how).map(([v]) => v);
     return [hi, known.length >= 20 && !(kind === "park" && known.length < these.length * 0.05) ? Math.min(24, Math.max(3.5, median(known))) : usual];
   });
+  towers ||= comparesKinds(center);
   const typical = towers ? typicalBy([...found, ...houses], home) : null, parks = towers ? map.ground.filter((e) => /^(park|garden|pitch)$/.test(e.tags?.leisure ?? "")).flatMap(outers).map((r) => [boxOf(r), insideOf(r)]) : [];
   const inPark = ([x, y]) => parks.some(([b, r]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && r([x, y]));
   for (const b of [...found, ...houses]) [b.height, b.how] = heightOf(b.t, (typical ? (b.size < 900 && inPark(middle(b.ring)) ? 4.5 : Math.min(24, typical(b))) : bands.find(([hi]) => b.size < hi)[1]) * (0.85 + 0.3 * roll(b.n, 1)), home);
@@ -368,7 +373,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const closed = (t) => Object.entries(t).some(([k, v]) => /^(note|source|description|comment)/.test(k) && /google/i.test(v));
   // Real sections: setbacks, towers, domes and spires.
   const pieces = map.parts.flatMap((e) => {
-    const t = e.tags ?? {}, whole = tidy(outers(e)[0] ?? []), yards = whole ? holes(e) : [], ring = whole && cut(whole, yards);
+    const t = tagsOf(e), whole = tidy(outers(e)[0] ?? []), yards = whole ? holes(e) : [], ring = whole && cut(whole, yards);
     if (!ring || area(ring) < 1.5 || t["building:part"] === "no" || isSupport(e)) return [];
     const [top, how] = heightOf(t, 0, home), base = number(t.min_height) ?? (number(t["building:min_level"]) ?? 0) * 3.4;
     if (!how || top - base < 0.4) return [];

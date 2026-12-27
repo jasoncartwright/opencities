@@ -438,6 +438,13 @@ export function checkRails(rails) {
   if (!Array.isArray(tracks) || !tracks.every((t) => whole(t) && [0, 1, 2, 3, 4, 5].includes(t[0]) && line(t.slice(1), 2))) return ["tracks must be lists of whole numbers: what kind it is, then east, north and up for each point"];
   if (![platforms, roofs].every((list) => Array.isArray(list) && list.every((r) => line(r, 3)))) say("platforms and roofs need at least three points each, as whole numbers");
   if (!whole(masts) || masts.length % 4) say("masts need four whole numbers each");
+  if (rails.gondolas !== undefined) {
+    const valid = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && [0, 1].includes(p[2]);
+    if (!Array.isArray(rails.gondolas) || !rails.gondolas.every((g) => Number.isSafeInteger(g?.id) &&
+      Array.isArray(g.points) && g.points.length >= 2 && g.points.every(valid) &&
+      g.points.every(([x, y], i, a) => Math.abs(x) <= 100000 && Math.abs(y) <= 100000 && (!i || x !== a[i - 1][0] || y !== a[i - 1][1]))))
+      say("gondolas need a way id and distinct consecutive supports [east, north, station flag]");
+  }
   if (!trips.length) return out;
   if (!(period >= 60 && period <= 3600)) say("period must be 60 to 3600 seconds");
   for (const [name, c] of Object.entries(cars ?? {})) if (!(c.long >= 5 && c.long <= 40) || !(Array.isArray(c.paint) && c.paint.length === 4 && [...c.paint, ...[c.low, c.doors, c.front].filter(Boolean)].every(color)) || (c.look && !["loco", "wagon"].includes(c.look)) || (c.nose ?? 0) > c.long / 2) say(`car ${name} needs a length of 5 to 40 meters and colors such as #1f4f9e`);
@@ -514,6 +521,8 @@ export function checkChristmas(plan, { center, reach }) {
 const INSIDE = 2 * MB;
 /** Kinds of building in `facts.json` that people live in. */
 const HOMES = /^(apartments?|bungalow|detached|dormitory|house|residential|semidetached_house|terrace)$/;
+/** Kinds of building whose inside is about security, even where a part of it is open. */
+const SECURE = /^(barracks|bunker|diplomatic|embassy|military|police|prison)$/;
 /** The most triangles an inside can have, and the most lamps and beams at one time of day, so a phone can draw it. */
 const INSIDE_TRIANGLES = 60_000, INSIDE_LIGHTS = 4;
 /** A room's model must hold everything itself, in plain shapes and colors. */
@@ -552,6 +561,7 @@ export function checkInterior(x, file, known, { use, homes = [] } = {}) {
   for (const k of ["name", "by", "license", "notes"]) if (!text(x[k], k === "notes" ? 1000 : 100)) say(`needs "${k}"`);
   if (homes.includes(x.id)) say(`${x.id} is a private home, so it can't have an inside`);
   else if (HOMES.test(use ?? "")) say(`the map says ${x.id} is a place where people live ("${use}"), so it can't have an inside. If the map is wrong, fix it on OpenStreetMap`);
+  if (SECURE.test(use ?? "")) say(`the map says ${x.id} is a secured place ("${use}"), so it can't have an inside`);
   if (link(x.public?.source, "a source") || !DAY.test(x.public?.checked ?? "")) say("needs \"public\", with the \"source\" page that says anyone may visit, and \"checked\", the date you looked. Only public places get an inside");
   if (!spot(x.door) || !(x.reach >= 1 && x.reach <= 60)) say("needs \"door\" as [latitude, longitude], and \"reach\" from 1 to 60 meters");
   if (!meters(x.start?.at, 2) || !Number.isFinite(x.start?.facing)) say("\"start\" needs \"at\" as [east, north] and \"facing\"");

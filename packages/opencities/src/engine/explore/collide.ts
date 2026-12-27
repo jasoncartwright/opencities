@@ -1,6 +1,7 @@
 import { nearPit, type Pit, pushIn } from "../pit.ts";
 import { FENCE_HEIGHT } from "../fence.mjs";
 import { tunnelAt, WALL_HALF, type Tunnel } from "../tunnel.ts";
+import type { Footing } from "../footing.ts";
 import type { Deck, DeckPaths, Ground } from "../hills.ts";
 import { inGate, type Solid } from "../pick.ts";
 
@@ -35,8 +36,10 @@ export function pavedOn(ground: Ground, floors: Deck[] = []): Ground {
   return (x, z) => Math.max(ground(x, z), bridge(x, 1e5, z));
 }
 
-/** What a person can stand on and bump into: the ground, buildings and raised roads. Sorted into squares, so only the nearest are ever looked at. */
-export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s: Solid, x: number, z: number) => number = (s) => s.high, tunnels: Tunnel[] = [], pits: Pit[] = [], paths?: DeckPaths) {
+/** What a person can stand on and bump into: the ground, buildings, raised roads and railways. Sorted into squares, so only the nearest are ever looked at. The railways come after the city, so `railway` answers null until they are there. */
+export function worldOf(solids: Solid[], earth: Ground, decks: Deck[], roof: (s: Solid, x: number, z: number) => number = (s) => s.high, tunnels: Tunnel[] = [], pits: Pit[] = [], paths?: DeckPaths, railway: () => Footing | null = () => null) {
+  /** The ground, with the banks and platforms of the railways on it. */
+  const ground: Ground = (x, z) => Math.max(earth(x, z), railway()?.ground(x, z) ?? -Infinity);
   const sunken = nearPit(pits);
   const walls = new Map<string, Solid[]>(), roads = new Map<string, Piece[]>();
   const put = <T>(into: Map<string, T[]>, thing: T, x0: number, z0: number, x1: number, z1: number) => {
@@ -57,9 +60,9 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
   }
   const at = <T>(from: Map<string, T[]>, x: number, z: number): T[] => from.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
 
-  /** The height of the raised road under someone's feet, if they are on one. */
+  /** The height of the raised road or railway bridge under someone's feet, if they are on one. */
   const bridge = (x: number, y: number, z: number) => {
-    let up = -Infinity;
+    let up = railway()?.deck(x, y, z) ?? -Infinity;
     for (const r of at(roads, x, z)) {
       const dx = r.bx - r.ax, dz = r.bz - r.az, t = Math.max(0, Math.min(1, ((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz || 1)));
       // The round ends fill gaps on the outside of a bend. Over the next piece
@@ -109,7 +112,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
     },
     /** Moves a round body out of any wall it is in, so it slides along instead of stopping. */
     push(p: { x: number; y: number; z: number }, radius: number, tall: number) {
-      let touched = false;
+      let touched = railway()?.push(p) ?? false;
       for (let round = 0; round < 3; round++) {
         let moved = false, lastX = 0, lastZ = 0;
         for (const s of at(walls, p.x, p.z)) {
@@ -156,7 +159,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
         if (!moved) break;
       }
       // A tunnel that begins in a pit is a way through its wall.
-      const y = p.y, free: Ground = tunnels.length ? (x, z) => (tunnelAt(tunnels, x, y, z) ? -Infinity : ground(x, z)) : ground;
+      const y = p.y, free: Ground = tunnels.length ? (x, z) => (tunnelAt(tunnels, x, y, z) ? -Infinity : earth(x, z)) : earth;
       if (pits.length && sunken(p.x, p.z) && pushIn(free, p, radius, STEP)) touched = true;
       const padding = radius + WALL_HALF;
       const bore = tunnels.length ? tunnelAt(tunnels, p.x, p.y, p.z, 0, padding) : null;

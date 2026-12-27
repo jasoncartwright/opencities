@@ -1,5 +1,5 @@
 name: Merge small changes
-# Merges small changes to one place once the checks have passed. The rules are in docs/reviewing.md, "Small changes merge by themselves".
+# Merges small changes to one place once the checks have passed, and thanks people right after. The rules are in docs/reviewing.md, "Small changes merge by themselves".
 # It runs only the code on main, and only reads the files of a pull request. The repository variable AUTO_MERGE turns it on and off.
 # Only the owner, the maintainers and a key made for this job may update main. The key is the secret MERGE_KEY of the environment "merge", which only main can use.
 on:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  pull-requests: write
+  pull-requests: write # The labels and the thank-you
   issues: write # The labels
 concurrency: auto-merge
 jobs:
@@ -23,7 +23,10 @@ jobs:
           ssh-key: ${{ secrets.MERGE_KEY }}
           fetch-depth: 0
           filter: blob:none
-          sparse-checkout: site/scripts
+          sparse-checkout: |
+            site/scripts
+            site/src/lib
+            site/src/i18n
       - uses: actions/setup-node@v4
         with:
           node-version: 22

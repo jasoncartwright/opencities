@@ -74,7 +74,7 @@ for (const path of live) { const ok = await until(2, async () => { const r = awa
 console.log((await get("contributors")).text.includes(`${user}/${number}`) ? "✓ on the contributors page" : "! Not on the contributors page yet. It updates itself, usually within an hour.");
 if (!good) stop("A live page doesn't work, so nothing was posted or cleaned up. Look at it, then run this again.");
 
-console.log(await thank({ number, user, commit, cwd: root, own: thanks }));
+console.log(await thank({ number, user, commit, head: pr.headRefOid, cwd: root, own: thanks }));
 
 const main = await github.checks, red = main?.filter((c) => !/^(success|skipped|neutral)$/.test(c.result));
 if (!main || red.length) stop(main ? `✗ A check on main failed: ${red.map((c) => `${c.name} (${c.result || "no result"})`).join(", ")}. Nothing was cleaned up.` : "The checks on main haven't finished. Run this again later to clean up.");

@@ -4,7 +4,7 @@ Someone who searches for a city that isn't on the map can ask for one email on t
 
 ## What happens
 
-1. The search doesn't find a city, but the list of the world's cities knows it. One line offers an email
+1. The search doesn't find a city, but the list of the world's cities knows it. Beside "Build it", the button "Add to Wish List" opens the email field, which offers an email
 2. The first email asks to confirm. Until then nothing else is sent
 3. The site looks for cities that went live, at most once an hour, when someone opens the search or the Contribute page. A daily job does the same, so old addresses are deleted even when nobody visits. It opens the city's page and its map first, and writes only when both answer
 4. After that email the address is deleted from our list. Unconfirmed addresses are deleted after 7 days
