@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import type { Key } from "@/lib/language";
 import { useText } from "./text";
 
 /** A big button that copies a prompt. The prompt shows below it, and with `fold` a link can hide it. */
@@ -43,5 +44,22 @@ export function Share({ url, title }: { url: string; title: string }) {
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={said === t("share.copied") ? "M5 12.5l4.5 4.5L19 7.5" : "M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V20h14v-7.5"} /></svg>
       <span aria-live="polite">{said || t("share")}</span>
     </button>
+  );
+}
+
+/** A "#" beside a section's heading. It puts the section's own address in the address bar and copies it. */
+export function Anchor({ id, title }: { id: string; title: Key }) {
+  const { t, language } = useText(), [said, setSaid] = useState("");
+  // The page starts in English, so another language can move the section after the browser went to it.
+  useEffect(() => { if (location.hash === `#${id}` && document.documentElement.hasAttribute("data-wait")) document.getElementById(id)?.scrollIntoView(); }, [id, language]);
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(`${location.origin}${location.pathname}#${id}`); setSaid(t("share.copied")); } catch { setSaid(t("share.failed")); }
+    setTimeout(() => setSaid(""), 2500);
+  };
+  return (
+    <span className="relative z-10 shrink-0 text-base">
+      <a href={`#${id}`} onClick={() => void copy()} aria-label={t("share.name", { name: t(title) })} className="grid size-11 place-items-center rounded-lg text-2xl text-muted transition-colors hover:text-ink">#</a>
+      <span role="status" className="absolute end-0 top-full rounded-lg bg-ink px-3 py-1.5 whitespace-nowrap text-page empty:hidden">{said}</span>
+    </span>
   );
 }

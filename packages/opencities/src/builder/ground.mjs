@@ -16,6 +16,7 @@ import { MILFORD, milfordPhoto, PHOTO } from "./newzealand.mjs";
 import { NRW_PHOTO, nrwPaths } from "./nrw.mjs";
 import { DUTCH_PHOTO } from "./netherlands.mjs";
 import { PRAGUE_PHOTO } from "./prague.mjs";
+import { VIENNA_PHOTO } from "./austria.mjs";
 import { HESSEN_PHOTO } from "./hessen.mjs";
 import { HOLSTEIN_PHOTO } from "./schleswigholstein.mjs";
 import { TURKU_PHOTO } from "./turku.mjs";
@@ -215,6 +216,8 @@ export const PHOTOS = {
   fi: TURKU_PHOTO,
   // Only around Geisenfeld so far. Bavaria shares its photos for the whole state.
   de: BAVARIA_PHOTO,
+  // Only Vienna's own.
+  at: VIENNA_PHOTO,
   // Only Prague's own.
   cz: PRAGUE_PHOTO,
   // Only around Wedel, near Hamburg.

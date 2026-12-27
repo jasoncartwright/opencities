@@ -148,10 +148,10 @@ export async function pragueRoofs(buildings, box, { center, drawn = [], say = ()
 }
 
 /** The same from any city's grids of 1 m squares, row by row from the northwest: how high each roof stands in decimeters, and the color of the photo. */
-export function fitPhotoRoofs(buildings, { up, n, half, photo }, { center, drawn = [], say = () => {} }) {
+export function fitPhotoRoofs(buildings, { up, n, half, photo }, { center, drawn = [], say = () => {}, ...more }) {
   // The sunny half of a roof has its real color. Skylights and sheds don't make a clay roof gray.
   const paint = (spots) => { const seen = spots.map(([c, r]) => { const k = (r * n + c) * 3; return [photo[k], photo[k + 1], photo[k + 2]]; }).sort((a, b) => a[0] + a[1] + a[2] - b[0] - b[1] - b[2]), clay = seen.filter(([r, g, b]) => r > g * 1.12 && r > b * 1.18), sunny = clay.length > seen.length * 0.4 ? clay.slice(clay.length >> 1) : seen.slice(seen.length >> 1); return paintOf([0, 1, 2].map((k) => sunny.reduce((s, q) => s + q[k], 0) / sunny.length)); };
-  return fitRoofs(buildings, { up, n, half, center, drawn, say, paint });
+  return fitRoofs(buildings, { ...more, up, n, half, center, drawn, say, paint });
 }
 
 /** The same for any square meter grid `up` of what stands above the ground, in decimeters. `paint` gives a roof's color from its spots, or "" for the usual one of the city's style. With `newer`, a building that the map says is far taller than the grid was built after it was measured, and stays as the map has it. With `stepped`, a roof that is level nearly everywhere is drawn flat, with its higher levels as sections, instead of as one slope from its lowest to its highest level. Modern cities need that. */

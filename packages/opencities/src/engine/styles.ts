@@ -21,6 +21,8 @@ export const STYLES: Record<string, Look> = {
   edinburgh: { walls: ["#a8977a", "#8d7f68", "#b8a481", "#756a59", "#b09b78", "#cbbd9c", "#9a8b6d", "#a17c5f", "#d2c7b0"], roofs: ["#8b8983", "#9b978d", "#706f6c"], ground: "#a09c91", road: "#5f6063", green: "#5f7f45", tiles: ["#565b61", "#62666a", "#4c5157", "#6a6662", "#86604f"], wild: "#75794a", rock: "#7f766b", glass: 0.35, photo: 0.3, clear: 30_000 },
   // Ochre, cream and gray plaster over limestone, with red-brown clay tiles and some dark slate.
   budapest: { walls: ["#d8c49c", "#cdb78e", "#ddd2ba", "#c4b299", "#bfb8a8", "#d4bfa3", "#b99f7f"], roofs: ["#98938b", "#827f7c", "#b1aca2"], ground: "#a19a8d", road: "#646467", green: "#5f7a46", tiles: ["#8f5743", "#9c614a", "#7c4e40", "#6d625c"], glass: 0.3, photo: 0.3 },
+  // Red-brown and orange brick, cream and white render over old timber frames, buff brick and pale magnesian limestone, under clay pantiles and Welsh slate.
+  york: { walls: ["#93624f", "#855646", "#a0715b", "#996853", "#e0d8c6", "#b3946f", "#7b5446", "#cfc4a9"], roofs: ["#8a8a89", "#9d9a93", "#6f7376"], ground: "#a19d91", road: "#606165", green: "#5e8046", tiles: ["#9c6248", "#5b6066", "#8f5b46", "#64686c", "#7b5546", "#53595f"], wild: "#6d7d50", glass: 0.35 },
   // Red and brown Georgian brick, yellow brick, gray granite and limestone, painted render and some blue-gray glass, with slate roofs.
   dublin: { walls: ["#8f5745", "#a06a52", "#b39b78", "#a9a69d", "#cfc8b8", "#7e5648", "#c4b69c"], roofs: ["#83868a", "#979692", "#6a6f75"], ground: "#9e9b93", road: "#606165", green: "#5b7d45", tiles: ["#575c63", "#646a70", "#4d535a", "#73675f"], glass: 0.45 },
   // Red and brown brick under dark Staffordshire tiles.
@@ -77,6 +79,8 @@ export const STYLES: Record<string, Look> = {
   kozhikode: { walls: ["#ece7dc", "#e2d4ba", "#d9c5a4", "#e8e3d9", "#d4bfa8", "#c9cbc6", "#dfc9b2"], roofs: ["#a8a39a", "#8d8983", "#bfb9ae"], ground: "#9a9176", road: "#626467", green: "#4e7a3d", tiles: ["#a5523b", "#904735", "#b2644b", "#8c8983", "#a7a299", "#7c5e50"], wild: "#4d733d", glass: 0.22 },
   // Cream and pale stone-colored panels, sand plaster and blue-green glass, with gray and rust metal roofs on dry steppe ground.
   astana: { walls: ["#ddd3bf", "#cdbfa6", "#e6e0d3", "#c2a98c", "#b7bbb8", "#a98873", "#8fa6ac"], roofs: ["#a3a19c", "#87898a", "#c3c0b8"], ground: "#aca48f", road: "#646669", green: "#6c7f4c", tiles: ["#8a4f42", "#5f6f7a", "#6d7470", "#9a6550"], glass: 0.5 },
+  // Orange-red and dark red Nottingham brick and terracotta, some Portland stone, buff sandstone and pale render, under Welsh slate and red clay tiles.
+  nottingham: { walls: ["#9f5742", "#ad6850", "#87493a", "#b77a60", "#cbc3b2", "#bfa98a", "#98958f"], roofs: ["#838588", "#969490", "#6c7074"], ground: "#9c998e", road: "#5f6064", green: "#5d7e45", tiles: ["#555b61", "#8d5846", "#62676c", "#7b5145"], wild: "#697b4e", glass: 0.5 },
   // Pale and ocher plaster, light gray panel concrete and blue-gray glass, with gray roof decks, and clay tiles in the Old Town.
   warsaw: { walls: ["#d8cfbd", "#c9c5bc", "#dcc9a4", "#b9b8b3", "#cdb596", "#e2ddd1"], roofs: ["#9d9c98", "#86878a", "#b8b6b0"], ground: "#9d9b90", road: "#626468", green: "#5f7b45", tiles: ["#9a5a45", "#a9684e", "#84503f", "#77706b"], glass: 0.45 },
   // Cream, ocher and faded pink plaster, some red brick, gray panel concrete farther out, and red clay tiles with some dark metal roofs.
@@ -97,6 +101,8 @@ export const STYLES: Record<string, Look> = {
   copenhagen: { walls: ["#a4604a", "#c9a877", "#d9cdb6", "#8f5646", "#d3b98c", "#b9b2a6", "#e2dccf"], roofs: ["#8b8a87", "#9f9d98", "#74767a"], ground: "#a09c93", road: "#636569", green: "#5f7c46", tiles: ["#a65f45", "#94553f", "#5f6468", "#b56b4e"], glass: 0.4 },
   // Dark red and brown brick beside white and cream plaster, under red and dark gray clay tiles, among hedges and fields in the Münsterland.
   munsterland: { walls: ["#96503f", "#a8634c", "#e6e1d6", "#7f473a", "#d9d0bf", "#efebe3", "#b07a5f"], roofs: ["#a19f9a", "#85868a", "#bab7b0"], ground: "#959c78", road: "#636467", green: "#5c7a42", tiles: ["#9a4f3b", "#8a4636", "#55585c", "#a65c45", "#6b4a40"], wild: "#667c49", glass: 0.15 },
+  // Cream, pale yellow and gray plaster with some limestone, under red-brown clay and gray sheet metal.
+  vienna: { walls: ["#ddd0b3", "#e4d9c2", "#d8c592", "#cfc6b6", "#e6e0d3", "#c9b999", "#c6c1b6"], roofs: ["#8f8e8b", "#7d7f82", "#aaa7a0"], ground: "#a09a8f", road: "#66666a", green: "#5e7a46", tiles: ["#94553f", "#a65f45", "#7d4a3a", "#6b6560"], glass: 0.35, photo: 0.4 },
   // Cream, ocher and pale pastel plaster with gray panel concrete farther out, under steep clay roofs. The roof colors were measured in the city's own photo.
   prague: { walls: ["#e0d2b4", "#d8c193", "#e6dcc8", "#d3b99a", "#cfc8b8", "#dfc9b0"], roofs: ["#9b9a96", "#83858a", "#b5b2ab"], ground: "#a09a8f", road: "#67676a", green: "#5f7a46", tiles: ["#a65f45", "#94553f", "#b56b4e", "#7d4a3a"], glass: 0.35, photo: 0.45 },
   washington: { walls: ["#8e5344", "#a56c57", "#cdc3b1", "#b6aca0", "#a5a29c", "#7b8d98"], roofs: ["#bbb9b4", "#908e8b", "#d3d1cc"], ground: "#a5a198", road: "#66666a", green: "#637a48" },
