@@ -21,6 +21,8 @@ export const STYLES: Record<string, Look> = {
   edinburgh: { walls: ["#a8977a", "#8d7f68", "#b8a481", "#756a59", "#b09b78", "#cbbd9c", "#9a8b6d", "#a17c5f", "#d2c7b0"], roofs: ["#8b8983", "#9b978d", "#706f6c"], ground: "#a09c91", road: "#5f6063", green: "#5f7f45", tiles: ["#565b61", "#62666a", "#4c5157", "#6a6662", "#86604f"], wild: "#75794a", rock: "#7f766b", glass: 0.35, photo: 0.3, clear: 30_000 },
   // Ochre, cream and gray plaster over limestone, with red-brown clay tiles and some dark slate.
   budapest: { walls: ["#d8c49c", "#cdb78e", "#ddd2ba", "#c4b299", "#bfb8a8", "#d4bfa3", "#b99f7f"], roofs: ["#98938b", "#827f7c", "#b1aca2"], ground: "#a19a8d", road: "#646467", green: "#5f7a46", tiles: ["#8f5743", "#9c614a", "#7c4e40", "#6d625c"], glass: 0.3, photo: 0.3 },
+  // Red-brown and orange brick, cream and white render over old timber frames, buff brick and pale magnesian limestone, under clay pantiles and Welsh slate.
+  york: { walls: ["#93624f", "#855646", "#a0715b", "#996853", "#e0d8c6", "#b3946f", "#7b5446", "#cfc4a9"], roofs: ["#8a8a89", "#9d9a93", "#6f7376"], ground: "#a19d91", road: "#606165", green: "#5e8046", tiles: ["#9c6248", "#5b6066", "#8f5b46", "#64686c", "#7b5546", "#53595f"], wild: "#6d7d50", glass: 0.35 },
   // Red and brown Georgian brick, yellow brick, gray granite and limestone, painted render and some blue-gray glass, with slate roofs.
   dublin: { walls: ["#8f5745", "#a06a52", "#b39b78", "#a9a69d", "#cfc8b8", "#7e5648", "#c4b69c"], roofs: ["#83868a", "#979692", "#6a6f75"], ground: "#9e9b93", road: "#606165", green: "#5b7d45", tiles: ["#575c63", "#646a70", "#4d535a", "#73675f"], glass: 0.45 },
   // Red and brown brick under dark Staffordshire tiles.
