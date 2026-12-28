@@ -7,6 +7,7 @@ import { applyEdits } from "./engine/data.ts";
 import { decksOf, groundOf } from "./engine/hills.ts";
 import { modelGeometry } from "./engine/models.ts";
 import { partGeometry } from "./engine/parts.ts";
+import { tilesOf } from "./engine/house-roofs.ts";
 import { cut } from "./engine/squares.ts";
 import { lookOf } from "./engine/styles.ts";
 import { withLook } from "./look.mjs";
@@ -18,7 +19,7 @@ export const MOST = 250e6;
 
 /** The bytes that one map's buildings, landmarks and raised roads take. */
 export function weightOf(data, center, look, stream = false) {
-  const ground = groundOf(data.hills), known = () => 0, { base, spots, rows } = cut(data, center, look.tiles, known, stream);
+  const ground = groundOf(data.hills), known = () => 0, { base, spots, rows } = cut(data, center, tilesOf(look), known, stream);
   let bytes = 0;
   const add = (g) => { compact(g); for (const a of [g.index, ...Object.values(g.attributes)]) bytes += a.array.byteLength; };
   const roads = decksOf(base.decks ?? [], look.road, base.deckColors, { ground, banks: base.banks ?? (base.posts && []), posts: base.posts, paths: base.deckPaths });
@@ -38,7 +39,7 @@ export async function sizeOf(data, center, look, stream = false) {
   const screen = { matchMedia: () => ({ matches: false }), innerWidth: 390, innerHeight: 844, devicePixelRatio: 2 }, missing = Object.keys(screen).filter((k) => !(k in globalThis));
   for (const k of missing) globalThis[k] = screen[k];
   try {
-    const city = await buildCity(cut(data, center, look.tiles, () => 0, stream).base, look, { base: "", photos: null, first: true }, async () => {}), counted = new Set();
+    const city = await buildCity(cut(data, center, tilesOf(look), () => 0, stream).base, look, { base: "", photos: null, first: true }, async () => {}), counted = new Set();
     let bytes = weightOf(data, center, look, stream);
     city.scene.traverse(({ geometry: g }) => { for (const a of g ? [g.index, ...Object.values(g.attributes)] : []) { const array = a?.array ?? a?.data?.array; if (array && !counted.has(array)) { counted.add(array); bytes += array.byteLength; } } });
     city.dispose();

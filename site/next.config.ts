@@ -21,6 +21,8 @@ const RENAMED = { Fatmanzbx: "zhou-boxuan" };
 
 const config: NextConfig = {
   devIndicators: false,
+  // The commit that this build is made from, for /api/version.
+  env: { LIVE_COMMIT: process.env.VERCEL_GIT_COMMIT_SHA ?? "" },
   // Contributors' GitHub pictures come through this site, so visitors never contact GitHub.
   images: { remotePatterns: [{ protocol: "https", hostname: "github.com", pathname: "/*.png" }, { protocol: "https", hostname: "avatars.githubusercontent.com", pathname: "/u/**" }] },
   transpilePackages: ["opencities", "opencities-live"],

@@ -5,6 +5,7 @@
 // opencities road-facts [folder]         read what the map says about its streets again
 // opencities one-way [folder]            find which of its main roads are one-way, and change nothing else
 // opencities trains [folder]             lay its railways again, with their trains
+// opencities viaducts [folder]           put its metro viaducts at the right height again
 // opencities beaches [folder]            read its sandy beaches again
 // opencities street [folder]             read its shops and introductions again, for street level
 // opencities furniture [folder]          read hydrants, bins, benches and planters again
@@ -40,6 +41,7 @@ const HELP = `OpenCities: build our cities in 3D, together.
   opencities one-way places/us/portland  Find which of its main roads are one-way, without drawing them again ("new" and "roads" already do this)
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities trains places/us/portland   Lay its railways again, with their platforms, lines and trains ("new" already does this)
+  opencities viaducts places/fr/paris    Put its metro viaducts at the right height again after the ground changed ("trains" already does this)
       --extract city.osm.pbf              Read a downloaded map file instead of asking the free service
   opencities street places/us/portland   Read its shops and introductions again, for street level ("new" already does this)
   opencities furniture places/us/boston      Read its street furniture again ("new" already does this)
@@ -254,6 +256,7 @@ try {
   else if (command === "road-facts" && target) await (await import("../src/builder/road-facts.mjs")).addRoadFacts(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "one-way" && target) await (await import("../src/builder/one-way.mjs")).addOneWay(target.replace(/\/$/, ""), say, { extract: values.extract });
   else if (command === "trains" && target) await (await import("../src/builder/trains.mjs")).addTrains(target.replace(/\/$/, ""), say, { extract: values.extract });
+  else if (command === "viaducts" && target) (await import("../src/builder/trains.mjs")).addViaducts(target.replace(/\/$/, ""), say);
   else if (command === "beaches" && target) {
     const { beachesIn, refreshBeaches } = await import("../src/builder/refresh.mjs");
     await refreshBeaches(target.replace(/\/$/, ""), say, values.extract && beachesIn(values.extract));

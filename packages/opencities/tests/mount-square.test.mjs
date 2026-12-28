@@ -23,12 +23,12 @@ const observeDisposal = object => {
 };
 const tileMeshes = (city, before) => city.scene.children.filter(child => !before.includes(child));
 
-async function cityOf(t, { hills, stream = true, stadiums = [] } = {}) {
+async function cityOf(t, { hills, stream = true, stadiums = [], style, look = STYLES.city } = {}) {
   const data = {
     reach: 4000, buildings: [], stadiums, roads: [], green: [], water: [], land: [], piers: [], islands: [],
     decks: [[10, 60, 100, 40, 200, 100, 40]], posts: [[100, 100, 40, 0, 10]], hills,
   };
-  const city = await buildCity(data, STYLES.city, { base: "", photos: null, stream }, async () => {});
+  const city = await buildCity(data, look, { base: "", photos: null, stream, style }, async () => {});
   t.after(city.dispose);
   return city;
 }
@@ -255,4 +255,11 @@ test("a tree's shadow grows with its crown, and none shows while trees are still
   assert.ok(grown.every(g => g.value === 0));
   city.settle(0.5);
   assert.ok(grown.every(g => g.value === 0.5));
+});
+
+test("place-specific palettes retain the district selected by style name", async (t) => {
+  for (const [style, expected] of [["new-york", 0], ["washington", 1], ["paris", 2], ["london", 3], ["city", -1]]) {
+    const city = await cityOf(t, { style, look: { ...STYLES.city } });
+    assert.equal(city.district, expected, style);
+  }
 });

@@ -448,6 +448,7 @@
   "privacy.services": "Käyttämämme palvelut",
   "privacy.services.host": "Sivustoa ylläpidetään Vercelissä, joka käsittelee pyyntöjen perustietoja, kuten IP-osoitteesi, näyttääkseen sivut ja pitääkseen ne turvallisina. Cloudflare toimittaa karttatiedostot ja käsittelee samoja tietoja.",
   "privacy.services.exa": "Kun avaat rakennuksen tai puiston nähtävyyden, palvelimemme voi lähettää sen nimen ja osoitteen <a>Exalle</a>, joka on hakupalvelu, löytääkseen siitä tietoja. Sinusta se ei lähetä mitään.",
+  "privacy.services.apps": "Jos yhdistät OpenCitiesiin sovelluksen, kuten Clauden, ChatGPT:n tai Codexin, se lähettää palvelimellemme sen, mitä se hakee, esimerkiksi kaupungin tai rakennuksen nimen. Käytämme sitä vain vastaamiseen emmekä tallenna sitä.",
   "privacy.github": "Jos osallistut",
   "privacy.github.public": "Osallistuminen tapahtuu GitHubissa. Käyttäjänimesi ja lähettämäsi työ ovat siellä julkisia.",
   "privacy.github.shown": "Käyttäjänimesi ja GitHub-kuvasi näkyvät myös tekijöiden sivulla ja sinulle tehdyssä todistuksessa.",

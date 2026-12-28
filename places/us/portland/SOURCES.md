@@ -99,3 +99,24 @@ To rebuild the terminal first, run `node site/scripts/art/portland-union-station
 - [Oregon Lidar Consortium Metro 2019](https://www.fisheries.noaa.gov/inport/item/71982), public-domain [USGS 3DEP point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/OR_OLCMetro_2019/ept.json). In metres NAVD88, the two ridge samples have medians of 22.23 and 18.33. The stack reaches 34.53. The model uses 22.23 and 18.34 before ridge trim and 34.49 at the crown. Keep the low eave a little inside the survey near the mapped siding. At the anchor 184 m east and 926 m north the map ground is 10.10 m, about 0.21 m below the median of nearby ground returns.
 
 The pattern of openings follows the inventory. The model is about 38.1 m long against 38.25 m in the record. The gap to the terminal is about 19.8 m compared with a historical estimate of 18.9 m. The stack rises 24.39 m above the map anchor. Exact bay spacing, finishes, door thresholds, roof fittings, planting, paths, paint and furniture positions are estimates. To rebuild from the repository root, run `node site/scripts/art/portland-station-annex.mjs places/us/portland modeselektr`. An optional final path saves the original GLB.
+
+# Powell’s City of Books
+
+[One shop](https://www.openstreetmap.org/way/34198762) occupies four buildings. The outlines below are the existing map ways, © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The City of Portland Bureau of Planning and Sustainability [building records](https://www.portlandmaps.com/od/rest/services/COP_OpenData_Property/MapServer/48) give the years and identify the four addresses. The map and city plans differ by about 1.6 m at the common corner. The model keeps the map's shared walls.
+
+| Corner and building | City record | Year | Median roof elevation |
+| --- | --- | ---: | ---: |
+| [10th and Burnside, 1005 W Burnside](https://www.openstreetmap.org/way/681305114) | 1N1E34CB-11500-B1 | 1918 | 22.33 m |
+| [11th and Burnside, 1035 W Burnside](https://www.openstreetmap.org/way/681305111) | 1N1E34CB-11800-B1 | 1917 | 30.68 m |
+| [11th and Couch, 28 NW 11th](https://www.openstreetmap.org/way/681305112) | 1N1E34CB-11700-B1 | 1999 | 33.47 m |
+| [10th and Couch, 25 NW 10th](https://www.openstreetmap.org/way/681305113) | 1N1E34CB-11600-B1 | 1991 | 29.17 m |
+
+The [Oregon Lidar Consortium Metro 2019 survey](https://www.fisheries.noaa.gov/inport/item/71982) is available as a public-domain [USGS 3DEP point cloud](https://s3-us-west-2.amazonaws.com/usgs-lidar-public/OR_OLCMetro_2019/ept.json). Elevations are metres NAVD88. Roof medians exclude a 0.8 m margin. Heights in the building files use the map ground under each building. The southeast roof varies from roughly 22 to 22.45 m. Its model uses a level deck at 22.32 m, a parapet near 22.77 m and a high western section near 29.3 m.
+
+- At 10th and Burnside, [Oregon Business](https://oregonbusiness.com/14930-books-rule/) dates the remodel to 2014. [Michael Barera, 2017](https://commons.wikimedia.org/wiki/File:Portland_July_2017_43_(Powell%27s_Books).jpg), CC BY-SA 4.0, and [Joe Passe, 2024](https://commons.wikimedia.org/wiki/File:Powell%27s_Books_(53899622971).jpg), CC BY-SA 2.0, show the low roof, recessed doors and overhang. Lines fitted to the high returns give about 10.38 m along Burnside and 9.6 to 10 m on 10th. The blank case measures 10.4 by 9.9 m in plan and spans 20.6 to 23.1 m in elevation. The 0.25 m projection, trim and lighting are estimates.
+- The pavement approaches the entrance at roughly 16.60 m from 10th and 16.91 m from Burnside. The landing at 17.05 m, three 15 cm rises, 1.66 m incline, rail posts and recess depth are estimates. The six plain books on the inset table illustrate the shop display. Their arrangement is approximate.
+- At 11th and Burnside, [christopherhu, 2009](https://commons.wikimedia.org/wiki/File:2009-10-20_Powell%27s_Books.jpg), CC BY 2.0, shows the older masonry and two upper rows of windows. [Travel Portland](https://www.travelportland.com/attractions/powells/) describes the café and the 1999 expansion. The counter and lighting are estimates.
+- At 11th and Couch, [Tedder, 2008](https://commons.wikimedia.org/wiki/File:Powells-City-of-Books-NW-Entrance_Portland-OR_2008-May.jpg), CC BY 3.0, shows the corner awning and diagonal entrance. The model uses a plain support and omits the carving and lettering.
+- At 10th and Couch, [Cacophony, 2008](https://commons.wikimedia.org/wiki/File:PortlandStreetcarAtPowells.jpg), CC BY 3.0, shows the mass along 10th. The Couch side is less visible. Window spacing, materials and rooftop equipment are approximate.
+
+References checked December 27–28, 2026. All geometry is original. No photographic textures, cover designs, names on the façades or logos are included.

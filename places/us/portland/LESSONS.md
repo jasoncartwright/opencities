@@ -23,3 +23,11 @@ An outline enclosing both canopies would make a solid obstacle across the platfo
 Use the station axes for the annex, then shift the centerline toward the tracks. The round southeast end sits beside the tip of a mapped siding. Check the ends of the track segments as well as the long sides, including tracks with no passenger route. The phone mesh can move an eave by a few centimeters. Check the decoded phone and distant models after simplification.
 
 Use the mapped circular flower bed to register the forecourt with the plan. Split long triangles across the changing map grade before drawing curbs or paving joints. Keep the drive and garden paths outside the annex’s solid outline. Set `terrainFit` on the annex model so the distant drawing keeps the paving at those heights instead of lowering it into the terrain.
+
+# Powell’s City of Books
+
+Keep the four map IDs. The shop covers the whole block, but the first tour stop belongs to the low roof at 10th and Burnside. Compare absolute roof elevations first and subtract the map ground separately for each footprint. Burnside climbs toward 11th, so applying a shared ground height changes the roof steps.
+
+Check the door from both directions in Walk. A solid building section for the steps can block the path under the canopy. Open geometry draws the treads and handrails. Three floor strips carry the walker up to the landing from the low side and along the incline from the high side. The strips have rounded ends, so check the approaches a little off center as well.
+
+After rebuilding Portland’s scene, run `node site/scripts/art/portland-powells.mjs places/us/portland` from the repository root. If either entrance outline moves, refit its local coordinates first. The script checks both rings before writing.

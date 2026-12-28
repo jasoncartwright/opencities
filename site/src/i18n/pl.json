@@ -458,6 +458,7 @@
   "privacy.services": "Usługi, z których korzystamy",
   "privacy.services.host": "Stronę hostuje Vercel, który przetwarza podstawowe dane żądań, takie jak adres IP, aby dostarczać strony i dbać o ich bezpieczeństwo. Pliki map dostarcza Cloudflare, który przetwarza te same dane.",
   "privacy.services.exa": "Gdy otwierasz budynek lub atrakcję w parku, nasz serwer może wysłać nazwę i adres tego miejsca do <a>Exa</a>, usługi wyszukiwania, aby znaleźć o nim informacje. Nie wysyła niczego o Tobie.",
+  "privacy.services.apps": "Jeśli połączysz z OpenCities aplikację taką jak Claude, ChatGPT lub Codex, wysyła ona na nasz serwer to, czego szuka, na przykład nazwę miasta lub budynku. Używamy tego tylko do odpowiedzi i nie przechowujemy.",
   "privacy.github": "Jeśli współtworzysz projekt",
   "privacy.github.public": "Praca nad projektem odbywa się na GitHubie. Twoja nazwa użytkownika i przesłane zmiany są tam publiczne.",
   "privacy.github.shown": "Nazwa użytkownika i zdjęcie z GitHuba pojawiają się też na stronie współtwórców i na Twoim certyfikacie.",

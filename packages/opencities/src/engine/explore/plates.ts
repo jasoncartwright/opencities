@@ -151,6 +151,7 @@ export function platesOf(scene: THREE.Scene, world: World, roads: Road[], nameOf
   const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: signVertex, fragmentShader: signFragment(SEEN, 0.4), uniforms: { ...uniforms, uSheet: { value: sheet } }, side: THREE.DoubleSide }));
   mesh.frustumCulled = false; mesh.renderOrder = 12;
   scene.add(mesh);
+  let revision = 0;
   const shown: (Plate | null)[] = Array(slots).fill(null);
   let lastX = Infinity, lastZ = 0, lastWalls: Solid[] | undefined, todo: Corner[] = [], around: Corner[] = [], settled = true;
 
@@ -231,8 +232,10 @@ export function platesOf(scene: THREE.Scene, world: World, roads: Road[], nameOf
         painted++; changed++;
       }
       settled = painted < 3;
+      if (changed) revision++;
       if (changed) for (const a of Object.values(g.attributes)) (a as THREE.BufferAttribute).needsUpdate = true;
     },
+    revision: () => revision,
     /** The plates that are up, for tests. */
     up: () => shown.filter((p): p is Plate => Boolean(p)),
     dispose() { mesh.removeFromParent(); g.dispose(); mesh.material.dispose(); sheet.dispose(); page.dispose(); },

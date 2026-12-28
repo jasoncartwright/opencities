@@ -2,6 +2,7 @@ import * as THREE from "three";
 import type { SceneData } from "./build.ts";
 import type { Scenery } from "./scenery.ts";
 import type { Model } from "./models.ts";
+import type { TilePalette } from "./house-roofs.ts";
 import type { Part } from "./parts.ts";
 import { pitched } from "./parts.ts";
 import { tileOf } from "./grid.ts";
@@ -28,7 +29,7 @@ export function numbersOf(count: number, gone: number[] = []) {
 }
 
 /** Divides a map into squares, so the ones in view can load first. They are tiles of the standard web map grid, so a spot has the same square on every map it is on. Busy areas get smaller squares. What is left over, such as streets and water, stays in `base`. */
-export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: string[], known: (id: string | 0) => number = () => 0, stream = false): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
+export function cut(data: SceneData, center: [lat: number, lon: number], tiles?: TilePalette, known: (id: string | 0) => number = () => 0, stream = false): { base: SceneData; spots: Spot[]; rows: Map<string, Rows>; /** The detailed buildings, by map id. */ details: Map<string, Part[]> } {
   const light = lighten(data.parts ?? []);
   // Numbered before any get a pitched roof, because `gone` counts them all.
   const all = numbersOf(data.buildings.length, data.gone), { flat, tiled, numbers } = tiles ? pitched(data.buildings, tiles, all) : { flat: data.buildings, tiled: [] as Part[], numbers: all };
@@ -109,9 +110,9 @@ export function turnOf({ box }: Spot, { x, z, angle, half }: Eye) {
   return seen ? away - 1e6 : away;
 }
 
-type Loading = { spots: Spot[]; load: (key: string) => Promise<Rows>; /** What to do with a square, in short steps. */ steps: (spot: Spot, rows: Rows) => (() => void)[]; /** What to do with its small pieces. */ small?: (rows: Rows, small: Rows) => (() => void)[]; /** What to build before any square. */ first?: (() => void)[]; eye: () => Eye; /** Whether the map was closed. */ gone?: () => boolean };
+type Loading = { openingReach?: number; firstDraw?: Promise<void>; onCovered?: () => void; focusFirst?: [number, number]; spots: Spot[]; load: (key: string) => Promise<Rows>; /** What to do with a square, in short steps. */ steps: (spot: Spot, rows: Rows) => (() => void)[]; /** What to do with its small pieces. */ small?: (rows: Rows, small: Rows) => (() => void)[]; /** What to build before any square. */ first?: (() => void)[]; eye: () => Eye; /** Whether the map was closed. */ gone?: () => boolean };
 /** Brings in the squares, those in view first. `opening` settles when the first view is whole, and `whole` when the map is. */
-export function bringIn({ spots, load, steps, small, first = [], eye, gone: closed = () => false }: Loading) {
+export function bringIn({ openingReach = Infinity, firstDraw, onCovered, focusFirst, spots, load, steps, small, first = [], eye, gone: closed = () => false }: Loading) {
   const waiting = new Set(spots), coming = new Map<Spot, Promise<Rows | null>>();
   let stopped = false, running = true, opened = false;
   const over = () => stopped || closed();
@@ -133,7 +134,7 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
     coming.delete(spot);
     if (over()) return;
     if (!rows) return void missed.push(spot);
-    for (const step of steps(spot, rows)) { if (over()) return; step(); await breathe(running && opened ? 6 : 30); }
+    for (const step of steps(spot, rows)) { if (over()) return; step(); await breathe(running && opened ? 4 : 16); }
     if (rows.s && small) late.push([spot, rows]);
   };
   const finish = async ([spot, rows]: [Spot, Rows]) => {
@@ -141,22 +142,47 @@ export function bringIn({ spots, load, steps, small, first = [], eye, gone: clos
     const own = await load(`${spot.key}-small`).catch(() => null);
     if (own) for (const step of small!(rows, own)) { if (over()) return; step(); await breathe(6); }
   };
+  const pending: (readonly [number, Spot])[] = [];
+  let covered = false;
   const open = async () => {
     const seen = next().filter(([turn]) => turn < 0);
     fetchAhead(seen, seen.length);
     for (const step of first) { if (over()) return; step(); await breathe(30); }
-    for (const s of seen) if (!over()) await one(s);
+    for (const [i,s] of seen.entries()) {
+      if (over()) return;
+      const b=s[1].box;
+      if (focusFirst && i>=4 && (focusFirst[0]<b[0]/2-210 || focusFirst[0]>b[2]/2+210 || focusFirst[1]<-b[3]/2-210 || focusFirst[1]>-b[1]/2+210)) {
+        // A tile intersecting the opening range counts even when its centre lies beyond it.
+        if (s[0]+1e6 <= openingReach + Math.hypot(b[2]-b[0], b[3]-b[1])/4) pending.push(s);
+        continue;
+      }
+      await one(s);
+    }
   };
+  // Closing a hidden viewer may prevent its first animation frame altogether.
+  let cancelDraw: (() => void) | undefined;
+  const drawn = firstDraw && Promise.race([firstDraw, new Promise<void>(resolve => { cancelDraw = resolve; })]);
   const opening = open();
   const whole = opening.then(async () => {
+    if (drawn) await drawn;
+    if (over()) return missed;
     opened = true;
+    // Finish initial visible blocks before fetching window panes.
+    for (const item of pending) {
+      if (over()) return missed;
+      await one(item);
+    }
+    covered = !over() && !missed.length;
+    if (covered) onCovered?.();
     while ((late.length || waiting.size) && !over()) {
       if (late.length) { await finish(late.shift()!); continue; }
       const list = next(); fetchAhead(list, 6); await one(list[0]);
     }
+    return missed;
+  }).finally(() => {
     running = false;
     bell.port1.close();
-    return missed;
+    bell.port2.close();
   });
-  return { opening, whole, busy: () => running, stop() { stopped = true; } };
+  return { opening, whole, covered: () => covered, busy: () => running, stop() { stopped = true; cancelDraw?.(); } };
 }

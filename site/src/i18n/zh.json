@@ -448,6 +448,7 @@
   "privacy.services": "我们使用的服务",
   "privacy.services.host": "本站由 Vercel 托管。为了传送页面并保障安全，Vercel 会处理 IP 地址等基本请求信息。地图文件由 Cloudflare 传送，它会处理同样的信息。",
   "privacy.services.exa": "当你打开一栋建筑或公园里的一个景点时，我们的服务器可能会把它的名称和地址发送给搜索服务 <a>Exa</a>，以查找相关信息，不会发送任何关于你的信息。",
+  "privacy.services.apps": "如果你把 Claude、ChatGPT 或 Codex 等应用连接到 OpenCities，应用会把它要查找的内容（例如城市或建筑的名称）发送到我们的服务器。我们只用它来回答，不会存储。",
   "privacy.github": "如果你参与贡献",
   "privacy.github.public": "贡献在 GitHub 上进行。你的用户名和提交内容在那里是公开的。",
   "privacy.github.shown": "贡献者页面和你的证书也会显示你的用户名和 GitHub 头像。",

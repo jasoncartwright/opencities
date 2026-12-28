@@ -448,6 +448,7 @@
   "privacy.services": "Kullandığımız hizmetler",
   "privacy.services.host": "Site Vercel'de barındırılıyor. Vercel, sayfaları göstermek ve güvende tutmak için IP adresin gibi temel istek bilgilerini işler. Harita dosyalarını Cloudflare iletir ve aynı bilgileri işler.",
   "privacy.services.exa": "Bir bina veya parkta bir yer açtığında, sunucumuz hakkında bilgi bulmak için adını ve adresini bir arama hizmeti olan <a>Exa</a>'ya gönderebilir. Seninle ilgili hiçbir şey göndermez.",
+  "privacy.services.apps": "Claude, ChatGPT veya Codex gibi bir uygulamayı OpenCities'e bağlarsan, uygulama aradığı şeyi, örneğin bir şehir veya bina adını, sunucumuza gönderir. Bunu yalnızca yanıt vermek için kullanırız ve saklamayız.",
   "privacy.github": "Katkıda bulunursan",
   "privacy.github.public": "Katkılar GitHub'da yapılır. Kullanıcı adın ve gönderdiğin her şey orada herkese açıktır.",
   "privacy.github.shown": "Kullanıcı adın ve GitHub fotoğrafın katkıda bulunanlar sayfasında ve senin için hazırlanan sertifikada da görünür.",

@@ -50,6 +50,9 @@ export const lawnsIn = (center) => Boolean(cityAt(center)?.lawns);
 /** Dry docks that stay full of water, such as one with a museum ship in it, by map id. */
 export const floodedIn = (center) => cityAt(center)?.flooded ?? [];
 
+/** The metro viaducts of a city that describes them, for `viaducts.mjs`. */
+export const viaductsIn = (center) => cityAt(center)?.viaducts;
+
 /** Local roof estimates for buildings without detailed sections. */
 export const typicalRoofIn = (center) => cityAt(center)?.typicalRoof;
 
@@ -142,10 +145,10 @@ export const roadSurveyIn = (center, projection, low) => cityAt(center)?.roadSur
 
 /** The bare ground's height, where a city publishes it. Satellite heights include the tops of tall buildings, which look like hills. */
 export async function cityGround(center, box, say, ways) { return (await cityAt(center)?.ground?.(box, say, ways)) ?? null; }
-/** Measured heights of the roads on a city's bridges, as an answer for a point in meters east and north, in meters above the map's zero. Undefined where nobody measured them. `low` is how high that zero is above the sea. The answer is told what height was expected there, which helps where a scan also shows roofs. */
+/** Measured heights of the roads on a city's bridges, as an answer for a point in meters east and north, in meters above the map's zero. Undefined where nobody measured them. `low` is how high that zero is above the sea. A city whose scan can also see a gap or the road above marks its answer with `doubt`, so only a height that fits its neighbors is kept. The answer is told what height was expected there, which helps where a scan also shows roofs. */
 export async function cityBridges(center, box, p, low, say) {
   const at = await cityAt(center)?.bridges?.(box, say);
-  return at && Object.assign((x, y, expected) => { const { lat, lon } = p.from([x * 2, y * 2]), up = at(lat, lon, expected + low); return up === null ? null : up - low; }, { sure: true });
+  return at && Object.assign((x, y, expected) => { const { lat, lon } = p.from([x * 2, y * 2]), up = at(lat, lon, expected + low); return up === null ? null : up - low; }, { sure: !at.doubt, doubt: Boolean(at.doubt), every: Boolean(at.every) });
 }
 
 /** Whom to credit for the bare ground, where that isn't already the source of the building heights. */

@@ -40,6 +40,12 @@ test("a bridge clears the road it crosses, and the tracks climb to it no faster 
   for (const t of rails.tracks) { const l = lineOf(t, 1); for (let i = 1; i < l.length; i++) assert.ok(Math.abs(l[i].y - l[i - 1].y) <= Math.hypot(l[i].x - l[i - 1].x, l[i].z - l[i - 1].z) * 0.05 + 0.11); }
 });
 test("a track under a road bridge stays on the ground", () => assert.ok(highest(lay([way(1, rail, [[-900, 0], [900, 0]])], [], [], { decks: [[10, 0, -400, 14, 0, 400, 14]] })) < 0.5));
+test("tracks lie on their own bridge where the map has its height, even under a road bridge beside them", () => {
+  const over = { ...rail, bridge: "yes", layer: "1" }, own = [3.5, -600, 0, 4, 600, 0, 4], road = way(9, { highway: "primary", bridge: "yes", layer: "2" }, [[-300, 6], [300, 6]]);
+  const rails = lay([way(1, rail, [[-900, 0, 1], [-300, 0, 2]]), way(2, over, [[-300, 0, 2], [300, 0, 3]]), way(3, rail, [[300, 0, 3], [900, 0, 4]])], [], [], { decks: [own] }, [road]);
+  const ups = rails.tracks.flatMap((t) => lineOf(t, 1)).filter((p) => Math.abs(p.x) <= 300).map((p) => p.y);
+  assert.ok(ups.length && ups.every((y) => Math.abs(y - 2.35) < 0.3), `${ups}`);
+});
 test("a line follows its tracks in the map's order, whichever way each was drawn", () => {
   const net = netOf([way(1, rail, [[-900, 0, 1], [0, 0, 2]]), way(2, rail, [[900, 0, 3], [0, 0, 2]])], ({ lat, lon }) => [lon * M, lat * M], reach);
   const chains = (ids) => chainsOf(ids, net).map((l) => [net.nodes[l[0]].x, net.nodes[l.at(-1)].x].map(Math.round));
@@ -101,4 +107,16 @@ test("a crossing is shut while a train comes and passes, and open after", async 
   const [[gate]] = rails.cross([{ points: [new Vector2(500, -100), new Vector2(500, 100)] }]), shut = (t) => { rails.clock(t); return gate.crossing.shut; };
   assert.deepEqual([10, 22, 26, 40, 200].map(shut), [false, true, true, false, false]);
   assert.equal(rails.cross([{ points: [new Vector2(500, 50), new Vector2(500, 100)] }]), null);
+});
+test("a laser scan's height of a bridge counts more than an estimate, and carries the tracks on until the ground is as high", () => {
+  const net = [way(1, rail, [[-900, 0, 1], [-100, 0, 2]]), way(2, { ...rail, bridge: "viaduct" }, [[-100, 0, 2], [100, 0, 3]]), way(3, rail, [[100, 0, 3], [900, 0, 4]])];
+  // The deck is 20 m up, also for 48 m past the end that the map gives. One spot reads a post beside the track.
+  const measured = (x) => (x > -101 && x < 149 ? (Math.abs(x) < 2 ? 27 : 20) : 0), rails = layRails([net, [], [], [], []], { center, reach }, scene(), () => {}, { measured });
+  const up = (from, to) => rails.tracks.flatMap((t) => lineOf(t, 1)).filter((p) => p.x >= from && p.x <= to).map((p) => p.y);
+  assert.ok(up(-100, 145).every((y) => Math.abs(y - 20.35) < 0.2), `${up(-100, 145)}`);
+  assert.ok(up(860, 900).every((y) => y < 1));
+});
+test("no posts stand under a railway bridge that has a model of its own", () => {
+  const net = [way(1, rail, [[-900, 0, 1], [-100, 0, 2]]), way(2, { ...rail, bridge: "yes" }, [[-100, 0, 2], [100, 0, 3]]), way(3, rail, [[100, 0, 3], [900, 0, 4]])], kinds = (models) => new Set(layRails([net, [], [], [], []], { center, reach }, scene(), () => {}, { models }).tracks.map((t) => t[0]));
+  assert.ok(kinds([]).has(2)); assert.ok(!kinds([{ road: { along: [[0, -100 / M, 9], [0, 100 / M, 9]] } }]).has(2));
 });

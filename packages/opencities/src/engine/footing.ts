@@ -1,5 +1,6 @@
 import { ShapeUtils, Vector2 } from "three";
 import { HALF, lineOf, type Point, type Rails } from "./rails.ts";
+import { platformsOn } from "./viaducts.ts";
 
 const CELL = 48;
 /** How far beside a track its bank can reach, in meters, and how much of a meter it falls for each meter. */
@@ -14,8 +15,9 @@ type Platform = { ring: Point[]; faces: number[][]; box: [x0: number, z0: number
 export type Footing = ReturnType<typeof footingOf>;
 
 /** The top of a platform, as triangles between its corners. */
-export function platformOf(flat: number[]): Platform {
-  const ring = lineOf(flat), xs = ring.map((p) => p.x), zs = ring.map((p) => p.z);
+export const platformOf = (flat: number[]) => topped(lineOf(flat));
+function topped(ring: Point[]): Platform {
+  const xs = ring.map((p) => p.x), zs = ring.map((p) => p.z);
   return { ring, faces: ShapeUtils.triangulateShape(ring.map((p) => new Vector2(p.x, p.z)), []), box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
 }
 /** How high a platform is at a spot, or null beside it. */
@@ -31,9 +33,9 @@ function topOf({ ring, faces, box }: Platform, x: number, z: number) {
 }
 
 /** What the railways of a place put under someone's feet: banks, bridges and platforms, just as they are drawn. A square of the map is sorted when someone first comes near it, so a big city costs nothing until then. */
-export function footingOf({ tracks, platforms }: Pick<Rails, "tracks" | "platforms">) {
+export function footingOf({ tracks, platforms, viaducts = [] }: Pick<Rails, "tracks" | "platforms" | "viaducts">) {
   // Each piece of track is eight numbers: both ends, what kind it is, and whether its line begins (1) or ends (2) here.
-  const pieces: number[] = [], stands = platforms.map(platformOf), squares = new Map<string, { rails: number[]; stands: Platform[] }>();
+  const pieces: number[] = [], stands = [...platforms.map(platformOf), ...viaducts.flatMap((v) => platformsOn(v, lineOf(v.line))).map(topped)], squares = new Map<string, { rails: number[]; stands: Platform[] }>();
   for (const t of tracks) { const line = lineOf(t, 1); for (let i = 0; i + 1 < line.length; i++) pieces.push(line[i].x, line[i].y, line[i].z, line[i + 1].x, line[i + 1].y, line[i + 1].z, t[0], (i ? 0 : 1) + (i + 2 < line.length ? 0 : 2)); }
   const all = new Float32Array(pieces), found = { far: 0, y: 0, past: false };
   /** How far a spot is from a piece of track, how high the rails are there, and whether it lies past the end of the line. */

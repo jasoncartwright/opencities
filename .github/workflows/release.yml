@@ -37,3 +37,4 @@ jobs:
       - run: node site/scripts/release.mjs ${{ vars.RELEASE == 'on' && '--go' || '' }}
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_MINUTES: ${{ vars.RELEASE_MINUTES }}

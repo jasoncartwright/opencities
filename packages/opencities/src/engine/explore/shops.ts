@@ -137,6 +137,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
   const put = <T>(into: Map<string, T[]>, k: string, v: T) => { const l = into.get(k); if (l) l.push(v); else into.set(k, [v]); };
   const waitForWall = (shop: Shop) => put(waiting, key(...spot(shop.at)), shop);
   for (const s of file.shops) if (onStreet(s)) waitForWall(s);
+  let revision = 0;
   const shown: (Sign | null)[] = Array(slots).fill(null), weeks = new Map<Shop, Week | null>();
   const sheet = new THREE.DataTexture(new Uint8Array(COLS * W * rows * H * 4), COLS * W, rows * H), strip = Object.assign(document.createElement("canvas"), { width: W, height: H }), pen = strip.getContext("2d")!, page = new THREE.CanvasTexture(strip);
   Object.assign(sheet, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
@@ -268,6 +269,7 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
         const now = nowIn(file.timeZone);
         if (now[1] !== clock[1] || now[0] !== clock[0]) { clock = now; shown.forEach((_, k) => { if (tell(k)) changed++; }); }
       }
+      if (changed || removed) revision++;
       if (changed || removed) for (const a of [...Object.values(g.attributes), ...Object.values(glass.attributes)]) (a as THREE.BufferAttribute).needsUpdate = true;
       fronts.follow(renderer, !todo.length);
     },
@@ -286,6 +288,8 @@ export function shopsOf(scene: THREE.Scene, world: World, roads: Roads, file: Sh
       return cardOf(shop, file.timeZone, weekOf(shop));
     },
     /** How many signs are up, for tests. */
+    revision: () => revision,
+    up: () => shown.filter((s): s is Sign => Boolean(s)),
     count: () => shown.filter(Boolean).length,
     dispose() { fronts.dispose(); mesh.removeFromParent(); panes.removeFromParent(); g.dispose(); glass.dispose(); panes.material.dispose(); mesh.material.dispose(); sheet.dispose(); page.dispose(); },
   };

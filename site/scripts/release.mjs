@@ -6,8 +6,9 @@ import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { must, REPO, run } from "./pull-request.mjs";
 
-const STUCK = 60, MARK = "<!-- release-stuck ", TIMING = "OpenCities / butter";
-const link = (sha) => `[${sha.slice(0, 9)}](https://github.com/${REPO}/commit/${sha})`;
+export const MARK = "<!-- release-stuck ";
+const STUCK = 60, TIMING = "OpenCities / butter";
+export const link = (sha) => `[${sha.slice(0, 9)}](https://github.com/${REPO}/commit/${sha})`;
 
 /** What to do. `runs` are the checks of versions of main that `release` doesn't have yet, newest first, each with a `sha`, `passed`, `failed`, `at` (when it landed) and `url`. A check that was stopped, or that hasn't finished, is neither.
  *  `to` is the version to move to. `blocked` is the oldest failure after it, and `stuck` is the oldest version it can't have, once `since` is more than an hour ago: when `release` fell behind. */
@@ -15,6 +16,13 @@ export function decide(runs, now = Date.now(), since) {
   const i = runs.findIndex((r) => r.passed), left = i < 0 ? runs : runs.slice(0, i), oldest = left.at(-1);
   return { to: runs[i] ?? null, blocked: left.findLast((r) => r.failed) ?? null, stuck: i < 0 && oldest && now - (since ?? oldest.at) > STUCK * 60_000 ? oldest : null };
 }
+/** The minutes until it may move again, from GitHub's list of when `release` moved. Where Vercel builds `release`, every move costs the owner money. When GitHub's list doesn't say yet when it moved to `tip`, where it is now, it waits a whole round. */
+export function minutesLeft(moves, tip, every, now = Date.now()) {
+  const last = Math.max(...moves.filter((m) => m.after === tip).map((m) => Date.parse(m.timestamp)));
+  return Number.isFinite(last) ? Math.max(0, Math.ceil(every - (now - last) / 60_000)) : every;
+}
+/** How long it waits between two moves: not at all, unless a maintainer sets it. A setting that isn't a whole number counts as an hour. */
+export const minutes = (said) => !said ? 0 : /^\d{1,4}$/.test(said) ? Number(said) : 60;
 /** What the benchmark machine said about a version. It is only advice for now, so this never holds anything back, but it says when it would have. */
 export function timing(statuses) {
   const s = statuses.find((x) => x.context === TIMING);
@@ -40,7 +48,7 @@ export async function ahead(cwd, runs, from) {
 export async function move(cwd, sha) {
   await must("git", ["push", "-q", "origin", `${sha}:refs/heads/release`], { cwd });
 }
-const api = async (path, ...more) => JSON.parse(await must("gh", ["api", `repos/${REPO}/${path}`, ...more]));
+export const api = async (path, ...more) => JSON.parse(await must("gh", ["api", `repos/${REPO}/${path}`, ...more]));
 /** Every page of a list, until `enough` says stop. When there is more than can be read it gives null, or what it has read with `part`. */
 export async function pages(read, enough = () => false, { most = 10, part = false } = {}) {
   const all = [];
@@ -76,22 +84,32 @@ export async function advice(read) {
   catch { return "The timing couldn't be read."; } finally { clearTimeout(timer); }
 }
 
-async function main(go) {
-  const cwd = process.cwd(), say = (t) => { console.log(t); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${t}\n\n`); };
+/** One check of a version, as GitHub lists it. */
+export const checkOf = (r) => ({ sha: r.head_sha, passed: r.status === "completed" && r.conclusion === "success", failed: r.status === "completed" && r.conclusion === "failure", running: r.status !== "completed", id: r.id, attempt: r.run_attempt, at: Date.parse(r.created_at), url: r.html_url });
+/** Where `release` is, the newest version of main, and the checks of every version in between. */
+export async function look(cwd) {
   await must("git", ["fetch", "-q", "--no-tags", "--prune", "origin", "+refs/heads/main:refs/remotes/origin/main", "+refs/heads/release*:refs/remotes/origin/release*"], { cwd });
   const has = await run("git", ["rev-parse", "-q", "--verify", "refs/remotes/origin/release"], { cwd });
   if (!has.ok && has.out.trim()) throw new Error(has.out.split("\n")[0]);
   const from = has.ok ? has.said.trim() : null, tip = await must("git", ["rev-parse", "refs/remotes/origin/main"], { cwd });
   // The newest pass is all it needs, but a failure before that is worth telling, so it reads back to where `release` is. The first time there is no such place.
   const runs = await pages(async (page) => (await api(`actions/workflows/check.yml/runs?branch=main&event=push&per_page=100&page=${page}`)).workflow_runs, farEnough(from), { part: true });
-  // Its own pass is all that a version needs. Without the older checks, the first failure can be missing here.
-  if (from && !farEnough(from)(runs)) say("GitHub doesn't list the checks back to where `release` is, so an older failure can be missing below.");
-  const list = await ahead(cwd, runs.map((r) => ({ sha: r.head_sha, passed: r.status === "completed" && r.conclusion === "success", failed: r.status === "completed" && r.conclusion === "failure", at: Date.parse(r.created_at), url: r.html_url, id: r.id })), from);
+  const list = await ahead(cwd, runs.map(checkOf), from);
   // Main moved, but no checks ever started for that.
   if (!list.length && tip !== from) list.push({ sha: tip, passed: false, failed: false, at: Date.parse(await must("git", ["log", "-1", "--format=%cI", tip], { cwd })), url: null });
+  return { from, tip, list, whole: !from || farEnough(from)(runs) };
+}
+
+async function main(go) {
+  const cwd = process.cwd(), say = (t) => { console.log(t); if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${t}\n\n`); };
+  const { from, tip, list, whole } = await look(cwd);
+  // Its own pass is all that a version needs. Without the older checks, the first failure can be missing here.
+  if (!whole) say("GitHub doesn't list the checks back to where `release` is, so an older failure can be missing below.");
   const since = from && list.length && !list.some((r) => r.passed) ? behind(await api("activity?ref=refs/heads/main&per_page=100"), from) : undefined;
   const found = decide(list, Date.now(), since), { to, blocked } = found;
-  if (to) {
+  const every = minutes(process.env.RELEASE_MINUTES), left = to && from && every ? minutesLeft(await api("activity?ref=refs/heads/release&per_page=100"), from, every) : 0;
+  if (left) say(`\`release\` stays at ${link(from)} for ${left} more minutes, because it moves only so often. ${link(to.sha)} is ready, and [its checks](${to.url}) passed.`);
+  else if (to) {
     say(`${go ? "Moves" : "Would move"} \`release\` from ${from ? link(from) : "nothing"} to ${link(to.sha)}. [Its checks](${to.url}) passed.`);
     if (go) {
       // Main can have been taken back since the list was read.
@@ -103,6 +121,6 @@ async function main(go) {
     say(await advice(() => api(`commits/${to.sha}/statuses?per_page=100`)));
   } else say(`\`release\` stays at ${from ? link(from) : "nothing yet"}. ${tip === from ? "It has everything." : "Nothing newer has passed yet."}`);
   if (blocked) say(`${link(blocked.sha)} failed [its checks](${blocked.url}). It landed at ${new Date(blocked.at).toISOString()}.`);
-  if (go) await tell(found, to?.sha ?? from);
+  if (go) await tell(found, to && !left ? to.sha : from);
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.includes("--go"));

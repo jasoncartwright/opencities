@@ -105,10 +105,11 @@
     "guessed": 448,
     "sections": 599,
     "bridges": 22,
-    "trees": 75600,
+    "trees": 84175,
     "mappedTrees": 24175,
     "joined": 49041,
-    "blocks": 25595
+    "blocks": 25595,
+    "canopy": 1591095
   },
   "relief": 247,
   "built": "2026-12-28",
@@ -199,6 +200,12 @@
       "license": "ODbL-1.0 (Microsoft); CC BY 4.0, also offered under ODbL-1.0 (Google)",
       "url": "https://docs.overturemaps.org/attribution/",
       "used": "Houses that OpenStreetMap doesn't have, and heights that nobody recorded"
+    },
+    {
+      "name": "Contains modified Copernicus Sentinel data 2026; ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+      "license": "CC BY 4.0",
+      "url": "https://esa-worldcover.org/en/data-access",
+      "used": "Where the ground is green, how close trees stand, and where there is farmland"
     },
     {
       "name": "luisns",
