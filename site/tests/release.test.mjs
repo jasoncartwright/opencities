@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { advice, ahead, behind, decide, farEnough, issue, move, pages, still, timing } from "../scripts/release.mjs";
+import { advice, ahead, behind, decide, farEnough, issue, minutes, minutesLeft, move, pages, still, timing } from "../scripts/release.mjs";
 
 const HOUR = 3_600_000;
 const r = (sha, state, ago) => ({ sha, passed: state === "pass", failed: state === "fail", at: 10 * HOUR - ago * HOUR });
@@ -91,4 +91,11 @@ test("release only ever goes forward on main", async () => {
     await move(here, c);
     assert.equal(git(far, "rev-parse", "release"), c);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("it can wait between two moves, also when GitHub doesn't say when it moved to where it is", () => {
+  const moves = [{ after: "b", timestamp: "2026-12-28T09:13:05Z" }, { after: "a", timestamp: "2026-12-28T09:08:36Z" }], at = (t) => Date.parse(`2026-12-28T${t}Z`);
+  assert.deepEqual([minutesLeft(moves, "b", 60, at("09:13:05")), minutesLeft(moves, "b", 60, at("10:12:30")), minutesLeft(moves, "b", 60, at("10:13:05")), minutesLeft(moves, "b", 0, at("09:13:05"))], [60, 1, 0, 0]);
+  assert.deepEqual([minutesLeft([], "b", 60), minutesLeft([{}], "b", 60), minutesLeft(moves, "c", 60, at("12:00:00"))], [60, 60, 60]);
+  assert.deepEqual([undefined, "", "soon", "-5", "1.5", "0", "30"].map(minutes), [0, 0, 60, 60, 60, 0, 30]);
 });

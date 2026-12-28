@@ -149,7 +149,7 @@ export function checkBridge(b, file) {
 }
 
 const MODEL = ["id", "name", "building", "by", "at", "source", "license", "partly", "hollow", "land", "near", "terrainFit", "replaces", "houses", "open", "road", "notes", "corners", "faces"];
-const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit"];
+const OPEN = ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "CC0-1.0", "CC-BY-4.0", "ODbL-1.0"], KINDS = ["plain", "windows", "glass", "stone", "bands", "lit", "flood"];
 /** The height of a map's lowest ground above its zero. A measured map counts from the sea, so an inland city's is far above it. */
 export function lowestOf(hills) {
   let at = 0, low = Infinity;
@@ -452,9 +452,11 @@ export function checkJoins(place, scene) {
 /** The tracks, platforms and trains of a place. Lines are lists of changes in decimeters, so each has three numbers for every point. */
 export function checkRails(rails) {
   const out = [], say = (m) => out.push(m), whole = (v) => Array.isArray(v) && v.every(Number.isInteger), line = (v, least) => whole(v) && v.length % 3 === 0 && v.length >= least * 3, color = (v) => /^#[0-9a-f]{6}$/i.test(v);
-  const { period, cars, trains, tracks, platforms = [], roofs = [], masts = [], routes = [], trips = [] } = rails ?? {};
-  if (!Array.isArray(tracks) || !tracks.every((t) => whole(t) && [0, 1, 2, 3, 4, 5].includes(t[0]) && line(t.slice(1), 2))) return ["tracks must be lists of whole numbers: what kind it is, then east, north and up for each point"];
+  const { period, cars, trains, tracks, platforms = [], roofs = [], masts = [], routes = [], trips = [], viaducts = [] } = rails ?? {};
+  if (!Array.isArray(tracks) || !tracks.every((t) => whole(t) && [0, 1, 2, 3, 4, 5, 6].includes(t[0]) && line(t.slice(1), 2))) return ["tracks must be lists of whole numbers: what kind it is, then east, north and up for each point"];
   if (![platforms, roofs].every((list) => Array.isArray(list) && list.every((r) => line(r, 3)))) say("platforms and roofs need at least three points each, as whole numbers");
+  if (!Array.isArray(viaducts) || !viaducts.every((v) => line(v?.line, 2) && whole(v.raised) && v.raised.length === 2 && whole(v.posts) && v.posts.length % 3 === 0 && v.posts.every((n, i) => i % 3 < 2 || [0, 1, 2, 3].includes(n)) && Array.isArray(v.halls) && v.halls.every((h) => whole(h) && h.length === 2 && h[1] - h[0] >= 100))) say("a viaduct needs a line, where it is raised, its posts and its halls of at least 10 m, as whole numbers");
+  if (!viaducts.length && tracks.some((t) => t[0] === 6)) say("a track of kind 6 needs a viaduct to lie on");
   if (!whole(masts) || masts.length % 4) say("masts need four whole numbers each");
   if (rails.gondolas !== undefined) {
     const valid = (p) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite) && [0, 1].includes(p[2]);
@@ -541,6 +543,14 @@ const INSIDE = 2 * MB;
 const HOMES = /^(apartments?|bungalow|detached|dormitory|house|residential|semidetached_house|terrace)$/;
 /** Kinds of building whose inside is about security, even where a part of it is open. */
 const SECURE = /^(barracks|bunker|diplomatic|embassy|military|police|prison)$/;
+/** Whether the pavement of an airfield can be drawn. `engine/airfield.ts` explains the numbers. */
+export const isAirfield = (layers) => Array.isArray(layers) && layers.every((layer) => {
+  if (!Array.isArray(layer) || !layer.every(Number.isSafeInteger) || !(layer[0] >= 0 && layer[0] <= 0xffffff)) return false;
+  let i = 1;
+  while (i < layer.length && layer[i] >= 3) i += 1 + 2 * layer[i];
+  return i === layer.length && i > 1;
+});
+
 /** The most triangles an inside can have, and the most lamps and beams at one time of day, so a phone can draw it. */
 const INSIDE_TRIANGLES = 60_000, INSIDE_LIGHTS = 4;
 /** A room's model must hold everything itself, in plain shapes and colors. */
@@ -640,6 +650,7 @@ export function checkPlace(folder) {
   if (scene.banks?.some((i) => !Number.isInteger(i) || !(scene.decks?.[i]?.[0] >= 2))) say("scene.json", "\"banks\" must be places in the list of \"decks\". Run \"npm run roads\" again");
   if (scene.posts?.some((p) => p.length !== 5 || !p.every(Number.isFinite))) say("scene.json", "each of \"posts\" needs five numbers. Run \"npm run roads\" again");
   if (scene.floors?.some((f) => !(f[0] >= 2) || f.length < 7 || f.length % 3 !== 1 || !f.every(Number.isFinite))) say("scene.json", "each of \"floors\" needs a width of at least 2, then two or more spots with heights, like \"decks\"");
+  if (scene.airfield && !isAirfield(scene.airfield)) say("scene.json", "each color of \"airfield\" needs a color number, then patches: how many corners, at least 3, and two whole numbers for each");
   const fine = scene.hills?.fine, cells = (scene.hills?.across ?? 1) ** 2;
   if (fine && !(Number.isInteger(fine.across) && fine.across > 1 && fine.steps?.length === fine.squares?.length * fine.across ** 2 && fine.squares.every((q, i) => Number.isInteger(q) && (q > 0 || (!i && q >= 0))) && fine.squares.reduce((a, b) => a + b, 0) < cells)) say("scene.json", "\"hills.fine\" needs \"across\", its squares in order, and across × across heights for each of them");
   if (scene.oneWay && !["roads", "decks"].every((k) => scene.oneWay[k]?.every((i) => scene[k]?.[i]?.[0] >= BUSY))) say("scene.json", "\"oneWay\" must be places in the lists of \"roads\" and \"decks\". Run \"npm run roads\" again");

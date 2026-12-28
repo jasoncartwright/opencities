@@ -3,11 +3,15 @@ import { finerOf } from "../engine/fine.ts";
 import { project } from "./geo.mjs";
 
 /** The ground's height in meters at a point in half meters. Matches how the viewer reads the same grid. */
-export function groundFrom(hills) {
+export function groundFrom(hills, drawn = false) {
   if (!hills) return () => 0;
   const { half, across, steps } = hills, up = new Float32Array(steps.length), cell = (2 * half) / (across - 1);
   steps.reduce((s, v, i) => { up[i] = (s + v) / 10; return s + v; }, 0);
-  const finer = finerOf(hills, up), n = hills.fine?.across ?? 1, mix = (list, k, row, u, v) => (list[k] * (1 - u) + list[k + 1] * u) * (1 - v) + (list[k + row] * (1 - u) + list[k + row + 1] * u) * v;
+  const finer = finerOf(hills, up), n = hills.fine?.across ?? 1, mix = (list, k, row, u, v) => {
+    const [a, b, d, e] = [list[k], list[k + 1], list[k + row], list[k + row + 1]];
+    if (drawn) return u + v <= 1 ? a + (b - a) * u + (d - a) * v : e + (d - e) * (1 - u) + (b - e) * (1 - v);
+    return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + e * u) * v;
+  };
   return ([x, y]) => {
     const c = Math.min(across - 1.001, Math.max(0, (x / 2 + half) / cell)), r = Math.min(across - 1.001, Math.max(0, (half - y / 2) / cell)), i = Math.floor(c), j = Math.floor(r), u = c - i, v = r - j, k = j * across + i;
     const own = finer.get(k);

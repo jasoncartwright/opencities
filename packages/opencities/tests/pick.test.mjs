@@ -3,7 +3,7 @@ import test from "node:test";
 import * as THREE from "three";
 import { siteModel } from "../src/builder/site-model.mjs";
 import { groundOf } from "../src/engine/hills.ts";
-import { apart, blocksOf, pick, seenOf, solidsOf } from "../src/engine/pick.ts";
+import { apart, blocksOf, pick, seenOf, solidsOf, wallsInSteps } from "../src/engine/pick.ts";
 import { cut, listed } from "../src/engine/squares.ts";
 
 const tower = (id, x, z, high) => ({ id, low: 0, high, ring: [[-5, -5], [5, -5], [5, 5], [-5, 5]].map(([a, b]) => new THREE.Vector2(x + a, -z + b)), box: new THREE.Box3(new THREE.Vector3(x - 5, 0, z - 5), new THREE.Vector3(x + 5, high, z + 5)) });
@@ -76,4 +76,13 @@ test("the houses of a row that is one model are buildings, not construction site
     assert.deepEqual(solids.map((s) => s.id), ["w1", "w2"]);
     assert.ok(solids.every((s) => s.rough && !s.site));
   }
+});
+
+test("walls that change while they are read are read again, and nobody gets the old ones", async () => {
+  const rows = [["a"], ["plain"], ["b"]], read = (row) => row.map((id) => ({ id }));
+  let version = 0, pauses = 0;
+  const pause = async () => { if (++pauses === 2) { rows[1] = ["detailed", "tower"]; version++; } };
+  const ids = (await wallsInSteps(rows, read, () => version, () => false, pause, 0)).map((s) => s.id);
+  assert.deepEqual(ids, ["a", "detailed", "tower", "b"]);
+  assert.equal(await wallsInSteps(rows, read, () => version, () => pauses > 6, pause, 0), null);
 });

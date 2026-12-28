@@ -157,6 +157,12 @@
       "license": "MIT",
       "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/brigham-city-temple-grounds.mjs",
       "used": "Shape of Brigham City Utah Temple grounds"
+    },
+    {
+      "name": "tbrecheisen",
+      "license": "MIT",
+      "url": "https://github.com/william-wei-zhu/opencities/blob/main/site/scripts/art/brigham-city-wheelchair.mjs",
+      "used": "Shape of Wheelchair"
     }
   ],
   "view": {
@@ -176,12 +182,36 @@
     "facing": 315,
     "rise": -0.12
   },
-  "private": ["w826794934"],
+  "private": [
+    "w826794934"
+  ],
   "landmarks": [
-    {"id":"w226267687","name":"Brigham City Utah Temple","names":{"zh":"猶他布里格姆城聖殿","es":"Templo de Brigham City","fr":"Temple mormon de Brigham City"}},
-    {"id":"w37194127","name":"Box Elder Tabernacle"},
-    {"id":"w247657244","name":"Box Elder County Courthouse","names":{}},
-    {"id":"w374454823","name":"Brigham City Depot Museum"},
-    {"id":"w386296335","name":"Brigham City Museum","names":{}}
+    {
+      "id": "w226267687",
+      "name": "Brigham City Utah Temple",
+      "names": {
+        "zh": "猶他布里格姆城聖殿",
+        "es": "Templo de Brigham City",
+        "fr": "Temple mormon de Brigham City"
+      }
+    },
+    {
+      "id": "w37194127",
+      "name": "Box Elder Tabernacle"
+    },
+    {
+      "id": "w247657244",
+      "name": "Box Elder County Courthouse",
+      "names": {}
+    },
+    {
+      "id": "w374454823",
+      "name": "Brigham City Depot Museum"
+    },
+    {
+      "id": "w386296335",
+      "name": "Brigham City Museum",
+      "names": {}
+    }
   ]
 }

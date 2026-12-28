@@ -3,6 +3,7 @@
 //   node site/scripts/claude-review.mjs --new --look  lists the versions that no review has read yet
 //   node site/scripts/claude-review.mjs 663          does it, and --new does it for all of those. Only the job in .github/workflows/claude-review.yml runs this
 // Claude gets no tools and nothing from a pull request ever runs here, so a trick in a pull request can at most change this one answer.
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -85,12 +86,13 @@ const SCHEMA = {
   },
 };
 /** A pending check is either still being read, which this says, or waits for a person. */
-const READING = "Claude is reading it";
+export const READING = "Claude is reading it", UNSURE = "Claude isn't sure, so a person decides";
 /** What GitHub shows. Only a clear pass counts as one: a doubt, or a file that Claude couldn't read, goes to a person. A doubt shows as waiting, because nothing has failed. */
 export function resultOf(answer, unread) {
   if (answer.verdict === "stop") return { state: "failure", says: "Claude found something to change" };
-  if (answer.verdict !== "pass") return { state: "pending", says: "Claude isn't sure, so a person decides" };
+  // Before a doubt: a person may overrule a doubt, but only about what Claude read.
   if (unread.length) return { state: "error", says: `Claude couldn't read ${unread.length} large files, so a person decides` };
+  if (answer.verdict !== "pass") return { state: "pending", says: UNSURE };
   return { state: "success", says: "Claude found nothing to stop it" };
 }
 
@@ -145,26 +147,42 @@ export async function filesOf(pull, api) {
   return { files: listed, all: listed.length >= pull.changed_files };
 }
 
+/** Writes an answer only when no other review of the same version has written since this one began. Two can still write in the same moment, so it looks again afterwards, and then a person decides. */
+export async function answerOnce({ status, last }, mine, state, says) {
+  if (!await last(mine)) return false;
+  const { id } = await status(state, says);
+  if (await last(id) && await last(mine, 1)) return true;
+  await status("pending", "Two reviews answered at once, so a person decides");
+  return false;
+}
+
 async function main(number, look) {
   if (!/^[1-9]\d{0,6}$/.test(number ?? "")) throw new Error("Say which pull request, such as 663");
   const api = async (path, ...more) => JSON.parse(await must("gh", ["api", `repos/${REPO}/${path}`, ...more]));
   const pull = await api(`pulls/${number}`), sha = pull.head.sha;
   if (pull.state !== "open" || pull.draft) return console.log(`#${number} is ${pull.draft ? "a draft" : pull.state}, so there is nothing to review`);
+  // Both answers of one review have the same link, so that auto-merge.mjs can tell them from another review's.
+  const id = randomUUID(), status = (state, description) => api(`statuses/${sha}`, "-X", "POST", "-f", `state=${state}`, "-f", `context=${CONTEXT}`, "-f", `description=${description.slice(0, 140)}`, "-f", `target_url=https://github.com/${REPO}/pull/${number}#review-${id}`);
+  // An older answer stops counting before anything else, so nothing merges on it while Claude reads this version again.
+  const mine = look ? null : (await status("pending", READING)).id;
+  /** Whether any other review of this version has said something since this one's `id`. */
+  const last = async (id, nth = 0) => (await api(`commits/${sha}/statuses?per_page=100`)).filter((s) => s.context === CONTEXT)[nth]?.id === id;
+  const say = (state, says) => answerOnce({ status, last }, mine, state, says);
   const { files, all } = await filesOf(pull, api);
   // As data only: the text is never run. A file that was deleted has nothing to read.
   for (const f of files) if (f.patch === undefined && f.changes && f.status !== "removed" && !MADE.test(f.filename)) { const got = await run("gh", ["api", `repos/${REPO}/git/blobs/${f.sha}`, "-H", "Accept: application/vnd.github.raw+json"]); if (got.ok) f.whole = got.said; }
   const kind = kindOf(files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean))), rules = rulesFor(kind, readFileSync(join(fileURLToPath(import.meta.url), "../../../.github/claude-review.md"), "utf8")), { text, unread } = textOf({ title: pull.title, body: pull.body, files });
   if (!all) unread.push("more files than GitHub lists");
   if (look) return console.log(JSON.stringify({ number: pull.number, kind, model: MODELS[kind].model, files: files.length, characters: rules.length + text.length, unread }));
-  const status = (state, description) => api(`statuses/${sha}`, "-X", "POST", "-f", `state=${state}`, "-f", `context=${CONTEXT}`, "-f", `description=${description.slice(0, 140)}`);
-  await status("pending", READING);
   let answer;
   try { answer = await askClaude(kind, rules, text); } catch (e) {
-    await status("error", "Claude couldn't review it, so a person decides");
+    await say("error", "Claude couldn't review it, so a person decides");
     throw e;
   }
   // Somebody pushed meanwhile: that version gets a review of its own.
-  if ((await api(`pulls/${number}`)).head.sha !== sha) { await status("error", "There is a newer version"); return console.log("There is a newer version, so this answer doesn't count"); }
+  if ((await api(`pulls/${number}`)).head.sha !== sha) { await say("error", "There is a newer version"); return console.log("There is a newer version, so this answer doesn't count"); }
+  // A review of the same version that started later has the last word.
+  if (!await last(mine)) return console.log("Another review of this version started later, so this answer doesn't count");
   const { state, says } = resultOf(answer, unread);
   const findings = answer.findings.slice(0, 5).map((f) => `- **${plain(f.file)}:** ${plain(f.problem)} ${plain(f.change)}`);
   const body = [MARK, `**${says}.** ${plain(answer.summary)}`, findings.join("\n"), "_Written by an AI, which can be wrong. If it is, say so here, and a person decides._"].filter(Boolean).join("\n\n");
@@ -172,7 +190,6 @@ async function main(number, look) {
   // Also when all is well, so everybody sees that Claude was here (William, December 27, 2026). A newer version changes the same comment, which sends no new email.
   if (old) await api(`issues/comments/${old.id}`, "-X", "PATCH", "-f", `body=${body}`);
   else await api(`issues/${number}/comments`, "-X", "POST", "-f", `body=${body}`);
-  await status(state, says);
-  console.log(`#${number} ${kind}: ${says}`);
+  console.log(await say(state, says) ? `#${number} ${kind}: ${says}` : "Another review of this version started later, so this answer doesn't count");
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await (process.argv.includes("--new") ? everyNew(process.argv.includes("--look")) : main(process.argv[2], process.argv.includes("--look")));

@@ -448,6 +448,7 @@
   "privacy.services": "Các dịch vụ chúng tôi dùng",
   "privacy.services.host": "Trang web được lưu trữ bởi Vercel. Dịch vụ này xử lý thông tin yêu cầu cơ bản, như địa chỉ IP của bạn, để hiển thị các trang và giữ an toàn cho chúng. Cloudflare phân phối các tệp bản đồ và xử lý cùng những thông tin đó.",
   "privacy.services.exa": "Khi bạn mở một tòa nhà hoặc một điểm trong công viên, máy chủ của chúng tôi có thể gửi tên và địa chỉ của nơi đó đến <a>Exa</a>, một dịch vụ tìm kiếm, để tìm thông tin. Không có thông tin nào về bạn được gửi đi.",
+  "privacy.services.apps": "Nếu bạn kết nối một ứng dụng như Claude, ChatGPT hoặc Codex với OpenCities, ứng dụng sẽ gửi đến máy chủ của chúng tôi nội dung cần tìm, chẳng hạn tên một thành phố hoặc tòa nhà. Chúng tôi chỉ dùng nội dung đó để trả lời và không lưu trữ.",
   "privacy.github": "Nếu bạn đóng góp",
   "privacy.github.public": "Việc đóng góp diễn ra trên GitHub. Tên người dùng và mọi nội dung bạn gửi đều công khai ở đó.",
   "privacy.github.shown": "Tên người dùng và ảnh GitHub của bạn cũng xuất hiện trên trang người đóng góp và trên chứng nhận dành cho bạn.",

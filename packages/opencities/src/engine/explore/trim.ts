@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { bayOf, facadeOf, rollOf } from "../facades.ts";
-import { mansardOf, partFacade } from "../parts.ts";
+import { mansardOf, partFacade, trimsAttic } from "../parts.ts";
 import { holds, type Solid } from "../pick.ts";
 import { FACADE, type Look } from "../shaders.ts";
 import type { World } from "./collide.ts";
@@ -37,6 +37,16 @@ function fits(ring: THREE.Vector2[], x: number, z: number) {
     if (Math.hypot(x - a.x - t * dx, z + a.y - t * dz) < 1.2) return false;
   }
   return true;
+}
+
+/** Whether this wall is one that gets the details below, so nothing else is drawn on it. */
+export function takesTrim({ ring, low, high, flat, mansard }: Solid, look: Look) {
+  if (mansard) {
+    const { part, group } = mansard;
+    return ring.length <= 50 && trimsAttic(part, group.height, group.sum / group.count + part[0] / 2 - group.foot, look);
+  }
+  const tall = high - low;
+  return Boolean(flat) && ring.length <= 24 && tall >= 8 && tall <= 38 && Math.abs(THREE.ShapeUtils.area(ring)) >= 45 && facadeOf(flat![2] / 2, rollOf(flat![0], 1), look.glass) === FACADE.punched;
 }
 
 /** One reusable batch for the street. These shallow details never enter the picking or collision meshes. */
@@ -99,9 +109,7 @@ export function trimOf(scene: THREE.Scene, world: World, roads: Roads, look: Loo
   };
   const attic = (ring: THREE.Vector2[], { part, group }: NonNullable<Solid["mansard"]>) => {
     const rise = part[3] / 2, top = group.sum / group.count + part[0] / 2, tall = top - group.foot, eave = top - rise;
-    if (rise <= 0 || tall < 8 || tall > 38 || eave - group.foot < 6 || part[1]) return;
     const facade = partFacade(part, group.height, look);
-    if (facade !== FACADE.punched && facade !== FACADE.ribbon) return;
     const { free, deck } = mansardOf(ring, part[4], rise);
     if (!deck) return;
     const bay = bayOf(FACADE.punched, 0, group.height, (part[8] * 7.31) % 97, look.front);
@@ -154,9 +162,7 @@ export function trimOf(scene: THREE.Scene, world: World, roads: Roads, look: Loo
     }
   };
   const draw = ({ ring, low, high, flat }: Solid) => {
-    if (!flat) return;
-    const [index, , height] = flat, tall = high - low, area = THREE.ShapeUtils.area(ring), turn = Math.sign(area);
-    if (tall < 8 || tall > 38 || Math.abs(area) < 45 || facadeOf(height / 2, rollOf(index, 1), look.glass) !== FACADE.punched) return;
+    const [index, , height] = flat!, tall = high - low, area = THREE.ShapeUtils.area(ring), turn = Math.sign(area);
     const bay = bayOf(FACADE.punched, 0, height / 2, (index * 7.31) % 97, look.front);
     let front = -1, nearest = 12, bays = 0, middle = 0;
     for (let i = 0; i < ring.length; i++) {
@@ -208,9 +214,8 @@ export function trimOf(scene: THREE.Scene, world: World, roads: Roads, look: Loo
       mesh.count = 0;
       const nearby = [];
       for (const s of world.near(x, z, FADE + STEP)) {
-        if (s.mansard ? s.ring.length > 50 : !s.flat || s.ring.length > 24) continue;
         const distance = s.box.distanceToPoint(eye);
-        if (distance <= FADE + STEP) nearby.push({ s, rank: distance + (camera && !frustum.intersectsBox(s.box) ? FADE + STEP : 0) });
+        if (distance <= FADE + STEP && takesTrim(s, look)) nearby.push({ s, rank: distance + (camera && !frustum.intersectsBox(s.box) ? FADE + STEP : 0) });
       }
       nearby.sort((a, b) => a.rank - b.rank);
       for (const { s } of nearby.slice(0, small ? 64 : 128)) {

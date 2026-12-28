@@ -6,6 +6,7 @@ import { deckGeometry, type Ground, groundOf, type Hills } from "../src/engine/h
 import { sandOnIslands } from "../src/engine/islets.ts";
 import { type Beam3, landmarkGeometry, type Taper } from "../src/engine/landmarks.ts";
 import { modelGeometry } from "../src/engine/models.ts";
+import { tilesOf } from "../src/engine/house-roofs.ts";
 import { type Part, partGeometry, pitched } from "../src/engine/parts.ts";
 import { zeroOf } from "../src/engine/sea.mjs";
 import { FACADE, LIGHT, type Look } from "../src/engine/shaders.ts";
@@ -80,7 +81,7 @@ export const loadCity: LoadCity = async (id, { windows = true, trees = true, ...
 
   // Buildings keep the number they have in the whole map, so one looks the same however large the square is.
   const numbers = numbersOf(scene.buildings.length, scene.gone), here = scene.buildings.flatMap((b, i) => (inside(b.slice(2) as number[], box) ? [i] : []));
-  const mine = here.map((i) => scene.buildings[i]), own = here.map((i) => numbers[i]), { flat, tiled, numbers: kept } = look.tiles ? pitched(mine, look.tiles, own) : { flat: mine, tiled: [] as Part[], numbers: own };
+  const mine = here.map((i) => scene.buildings[i]), own = here.map((i) => numbers[i]), tiles = tilesOf(look), { flat, tiled, numbers: kept } = tiles ? pitched(mine, tiles, own) : { flat: mine, tiled: [] as Part[], numbers: own };
   const groups = new Map<number, Part[]>();
   for (const p of scene.parts ?? []) { const g = groups.get(p[8]); if (g) g.push(p); else groups.set(p[8], [p]); }
   const parts = [...groups.values()].filter((g) => inside(g.flatMap((p) => p.slice(10) as number[]), box)).flat();

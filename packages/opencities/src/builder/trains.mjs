@@ -1,13 +1,15 @@
 // Lays the railways of a place and runs its real lines on them, for `rails.json`. The tracks, platforms, lines, colors, directions and stops are OpenStreetMap's.
 // How high a bridge or a viaduct is, what the trains look like, and how often most of them run are estimates. The map's own files stay as they are.
 // Trams are left out, because their tracks lie in the street with the cars.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { groundOf } from "../engine/hills.ts";
 import { timeline } from "../engine/timetable.ts";
 import { readExtract } from "./extract.mjs";
-import { inside, insideOf, METERS } from "./geo.mjs";
+import { inside, insideOf, METERS, project } from "./geo.mjs";
 import { overpass, RECENT } from "./net.mjs";
+import { viaductsIn } from "./records.mjs";
+import { clearBlocks, layViaducts, onMap } from "./viaducts.mjs";
 
 const { max, min, abs, round, hypot, floor, ceil } = Math;
 /** What is read from the map: tracks, lines, where trains stop, platforms, and the bridges of roads, to know which of two bridges is the upper one. */
@@ -133,8 +135,8 @@ function roadsOf(scene) {
 }
 
 /** Works out how high every point of the net is. Bridges clear what the scene draws under them, long ones stay up between, and no track climbs faster than a train can. */
-export function raise({ nodes, links }, { ground, roads, bridges, wet }) {
-  const level = (l) => (l.tunnel ? -9 : l.layer), need = new Float64Array(nodes.length).fill(-Infinity), cap = new Float64Array(nodes.length).fill(Infinity), most = new Map(), pairs = [];
+export function raise({ nodes, links }, { ground, roads, bridges, wet, measured, modeled = () => false }) {
+  const level = (l) => (l.tunnel ? -9 : l.layer), need = new Float64Array(nodes.length).fill(-Infinity), cap = new Float64Array(nodes.length).fill(Infinity), most = new Map(), placed = new Set(), pairs = [];
   for (const n of nodes) {
     n.under = ground(n.x, n.y);
     n.low = max(n.under, ground(n.x + 2, n.y), ground(n.x - 2, n.y), ground(n.x, n.y + 2), ground(n.x, n.y - 2)) + 0.32;
@@ -142,24 +144,25 @@ export function raise({ nodes, links }, { ground, roads, bridges, wet }) {
     n.up = n.low;
   }
   const lift = (l, v) => { for (const n of [l.a, l.b]) need[n] = max(need[n], v); };
-  // What a bridge crosses, and roads that share one with the tracks.
+  // What a bridge crosses, and roads that share one with the tracks. A place that raises its railway bridges with its roads has them there too, narrower than any road.
+  const own = (r, A, B) => r.up !== undefined && r.width < 4 && along(B.x - A.x, B.y - A.y, r.c - r.a, r.d - r.b);
   const tracks = new Squares();
   links.forEach((l, i) => { if (!l.tunnel) { const A = nodes[l.a], B = nodes[l.b]; tracks.add(A.x, A.y, B.x, B.y, i); } });
   const press = (l, v) => { for (const n of [l.a, l.b]) cap[n] = min(cap[n], max(v, nodes[n].low)); };
   links.forEach((l, i) => {
     if (l.tunnel) return;
     // Tracks on the ground stay under the bridges over them.
-    if (!l.bridge) { const A = nodes[l.a], B = nodes[l.b]; for (const r of roads.near(A.x, A.y, B.x, B.y)) { const c = r.up === undefined ? null : cross(A.x, A.y, B.x, B.y, r.a, r.b, r.c, r.d); if (c) press(l, r.up + (r.to - r.up) * c[1] - UNDER); } return; }
+    if (!l.bridge) { const A = nodes[l.a], B = nodes[l.b]; for (const r of roads.near(A.x, A.y, B.x, B.y)) { const c = r.up === undefined || own(r, A, B) ? null : cross(A.x, A.y, B.x, B.y, r.a, r.b, r.c, r.d); if (c) press(l, r.up + (r.to - r.up) * c[1] - UNDER); } return; }
     const A = nodes[l.a], B = nodes[l.b], mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2;
     for (const r of roads.near(A.x, A.y, B.x, B.y, 8)) {
       const up = r.up === undefined ? null : r.up, t = up === null ? null : toLine(mx, my, r.a, r.b, r.c, r.d), here = up === null ? 0 : r.up + (r.to - r.up) * t[1];
-      if (up !== null && t[0] < r.width / 2 + 1 && along(B.x - A.x, B.y - A.y, r.c - r.a, r.d - r.b) && here > max(A.under, B.under) + 3) {
+      if (up !== null && t[0] < r.width / 2 + 1 && along(B.x - A.x, B.y - A.y, r.c - r.a, r.d - r.b) && (own(r, A, B) || here > max(A.under, B.under) + 3)) {
         // One bridge for both. The map says when the tracks are on the lower deck.
         const layer = layerOf(bridges, mx, my, B.x - A.x, B.y - A.y);
-        if (layer === null || layer <= l.layer) { l.shared = true; for (const n of [l.a, l.b]) most.set(n, here + 0.35); } else for (const n of [l.a, l.b]) most.set(n, max(nodes[n].low, here - UNDER));
+        if (own(r, A, B) || layer === null || layer <= l.layer) { l.shared = true; for (const n of [l.a, l.b]) { most.set(n, here + 0.35); if (own(r, A, B)) placed.add(n); } } else for (const n of [l.a, l.b]) most.set(n, max(nodes[n].low, here - UNDER));
         continue;
       }
-      const c = cross(A.x, A.y, B.x, B.y, r.a, r.b, r.c, r.d); if (!c) continue;
+      const c = own(r, A, B) ? null : cross(A.x, A.y, B.x, B.y, r.a, r.b, r.c, r.d); if (!c) continue;
       const layer = layerOf(bridges, A.x + (B.x - A.x) * c[0], A.y + (B.y - A.y) * c[0], r.c - r.a, r.d - r.b);
       if (layer !== null && layer > l.layer) { if (r.up !== undefined) press(l, r.up + (r.to - r.up) * c[1] - UNDER); continue; }
       l.over = true;
@@ -170,12 +173,16 @@ export function raise({ nodes, links }, { ground, roads, bridges, wet }) {
       const P = nodes[o.a], Q = nodes[o.b], c = cross(A.x, A.y, B.x, B.y, P.x, P.y, Q.x, Q.y); if (c) { l.over = true; pairs.push([l, o]); }
     }
   });
+  if (measured) for (const [n, up] of scanned({ nodes, links }, measured)) most.set(n, up);
+  // No posts under a bridge that has a model with piers of its own.
+  for (const l of links) if (l.bridge && modeled((nodes[l.a].x + nodes[l.b].x) / 2, (nodes[l.a].y + nodes[l.b].y) / 2)) l.shared = true;
   // A bridge goes straight from one side of a valley to the other. A long one is a viaduct, and one over water is a little higher.
   const seen = new Uint8Array(nodes.length);
   nodes.forEach((n, i) => {
     if (seen[i] || !n.inner) return;
     const group = [i]; seen[i] = 1;
     for (let k = 0; k < group.length; k++) for (const l of nodes[group[k]].links) for (const o of [links[l].a, links[l].b]) if (nodes[o].inner && !seen[o]) { seen[o] = 1; group.push(o); }
+    if (group.some((k) => placed.has(k))) return;
     const xs = group.map((k) => nodes[k].x), ys = group.map((k) => nodes[k].y), size = (v) => v.reduce((a, b) => max(a, b)) - v.reduce((a, b) => min(a, b)), long = hypot(size(xs), size(ys)), river = group.filter((k) => wet(nodes[k].x, nodes[k].y));
     if (long >= 160) for (const k of group) need[k] = max(need[k], nodes[k].under + VIADUCT);
     else if (river.length) for (const k of group) need[k] = max(need[k], nodes[k].under + min(VIADUCT, 2 + long * 0.05));
@@ -207,6 +214,21 @@ export function raise({ nodes, links }, { ground, roads, bridges, wet }) {
   while (edge.length) { const next = []; for (const i of edge) for (const l of nodes[i].links) { const o = other(i, l), d = deep.get(i) + links[l].long; if (nodes[o].tunnel && d < (deep.get(o) ?? 160)) { deep.set(o, d); next.push(o); } } edge = next; }
   nodes.forEach((n, i) => { if (n.tunnel) n.up = n.under - min(8, (deep.get(i) ?? 160) * 0.05); });
   return tracks;
+}
+/** How high the bridges are, where a laser scan of the place says so: [point, height]. The map can end a bridge a little before the ground is as high as the tracks, so it goes on along them until it is. */
+function scanned({ nodes, links }, measured) {
+  const RAIL = 0.35, next = (i) => nodes[i].links.filter((l) => !links[l].tunnel).map((l) => [links[l].a === i ? links[l].b : links[l].a, links[l]]), raw = new Map();
+  nodes.forEach((n, i) => { const up = n.bridge ? measured(n.x, n.y, n.under) : null; if (up !== null) raw.set(i, up + RAIL); });
+  // A post for the wires, or a gap in the scan, is one odd height among its neighbors.
+  const out = new Map([...raw].map(([i, up]) => { const by = [up, ...next(i).flatMap(([o]) => [o, ...next(o).map(([q]) => q)]).filter((o) => o !== i && raw.has(o)).map((o) => raw.get(o))].sort((a, b) => a - b); return [i, max(nodes[i].under + 0.32, by[by.length >> 1])]; }));
+  const edge = [...out.keys()];
+  for (const i of edge) for (const [o, link] of next(i)) {
+    const n = nodes[o]; if (n.bridge) continue;
+    if (out.has(o)) { if (!nodes[i].bridge) link.bridge = link.shared = true; continue; }
+    const up = measured(n.x, n.y, out.get(i)); if (up === null || up < n.under + 1.5 || abs(up + RAIL - out.get(i)) > 0.3 + CLIMB * link.long) continue;
+    out.set(o, up + RAIL); edge.push(o); link.bridge = link.shared = true;
+  }
+  return out;
 }
 /** The level of a road bridge that runs through a spot in a direction, or null when the map has none there. */
 const layerOf = (bridges, x, y, dx, dy) => { let out = null; for (const r of bridges.near(x, y, x, y, 8)) if (toLine(x, y, r.a, r.b, r.c, r.d)[0] < 8 && along(dx, dy, r.c - r.a, r.d - r.b)) out = max(out ?? -9, r.layer); return out; };
@@ -260,7 +282,7 @@ export function chainsOf(members, net, { straight, route } = walker(net)) {
 const kindOf = (t, wired) => (t.route === "subway" ? "metro" : t.route === "light_rail" ? "light" : /long_distance|high_speed|night|international|national/.test(t.service ?? "") || /^(Amtrak|Eurostar|Avanti|LNER|SNCF Voyageurs|VIA Rail)/i.test(`${t.operator ?? ""}`) ? (wired ? "far" : "hauled") : wired ? "local" : "hauled");
 
 /** The railways of a place, ready for `rails.json`, or null when it has no track above the ground. `elements` are the answers to `ASKED`. */
-export function layRails(elements, { center, reach }, scene, say = () => {}) {
+export function layRails(elements, { center, reach }, scene, say = () => {}, { measured, models = [] } = {}) {
   const [ways, relations, spots, stands, roadBridges] = elements, half = min(scene.hills?.half ?? Infinity, reach * 1.03), KX = METERS * Math.cos((center[0] * Math.PI) / 180), flat = ({ lat, lon }) => [(lon - center[1]) * KX, (lat - center[0]) * METERS];
   const net = netOf(ways.filter((w) => !/^(tourism|test|military)$/.test(w.tags.usage ?? "") || w.tags.usage === "tourism"), flat, half), { nodes, links } = net;
   if (!links.some((l) => !l.tunnel)) return null;
@@ -270,7 +292,9 @@ export function layRails(elements, { center, reach }, scene, say = () => {}) {
   const ringsOf = (list) => (list ?? []).map((r) => { const ring = Array.from({ length: r.length / 2 }, (_, i) => [r[i * 2] / 2, r[i * 2 + 1] / 2]), xs = ring.map((q) => q[0]), ys = ring.map((q) => q[1]), low = (v) => v.reduce((a, b) => min(a, b)), top = (v) => v.reduce((a, b) => max(a, b)); return { box: [low(xs), low(ys), top(xs), top(ys)], in: insideOf(ring) }; });
   const water = ringsOf(scene.water), islands = ringsOf(scene.islands), land = ringsOf(scene.land), within = (rings, x, y) => rings.some(({ box, in: on }) => x >= box[0] && y >= box[1] && x <= box[2] && y <= box[3] && on([x, y]));
   const wet = (x, y) => !within(islands, x, y) && (within(water, x, y) || (land.length > 0 && !within(land, x, y)));
-  const tracksNear = raise(net, { ground, roads, bridges, wet });
+  const spans = new Squares(); for (const m of models) { const line = (m.road?.along ?? []).map(([lat, lon]) => flat({ lat, lon })); for (let i = 0; i + 1 < line.length; i++) spans.add(...line[i], ...line[i + 1], [...line[i], ...line[i + 1]]); }
+  const modeled = (x, y) => [...spans.near(x, y, x, y, 12)].some((s) => toLine(x, y, ...s)[0] < 12);
+  const tracksNear = raise(net, { ground, roads, bridges, wet, measured, modeled });
   // Light rail that runs in the street like a tram.
   for (const l of links) if (l.kind === "light_rail" && !l.tunnel && !l.bridge) { const A = nodes[l.a], B = nodes[l.b], x = (A.x + B.x) / 2, y = (A.y + B.y) / 2; l.street = [...roads.near(x, y, x, y, 10)].some((r) => r.width >= 6 && along(B.x - A.x, B.y - A.y, r.c - r.a, r.d - r.b) && toLine(x, y, r.a, r.b, r.c, r.d)[0] < r.width / 2); }
   // 2. The tracks, in long pieces with only the points that matter.
@@ -542,7 +566,23 @@ export async function addTrains(folder, say, { extract, read } = {}) {
   const { center: [lat, lon], reach } = place, d = (reach * 1.1) / METERS, e = d / Math.cos((lat * Math.PI) / 180), box = [lat - d, lon - e, lat + d, lon + e];
   const ask = read ?? ((q) => overpass(q, { maxAge: RECENT })), at = `(${box.map((n) => n.toFixed(5)).join(",")});`;
   const elements = extract ? readExtract(extract, ASKED, box) : await Promise.all(ASKED.map((l, i) => ask(`[out:json][timeout:180][maxsize:1000000000];(${l.map((f) => f + at).join("")});out body${i === 1 ? "" : " geom"};`)));
-  const rails = layRails(elements, place, scene, (m) => say(`${folder}: ${m}`));
+  // Read here, because the list of cities itself needs this file.
+  const { cityBridges, raisesRails } = await import("./records.mjs"), up = Math.round(reach * 1.05) / METERS, over = up / Math.cos((lat * Math.PI) / 180);
+  // Where the railway bridges are among the raised roads, `npm run roads` has measured them already. Heights that aren't in doubt are a survey of the roads, which says nothing about railways.
+  const seen = scene.hills && !raisesRails([lat, lon]) ? await cityBridges([lat, lon], [lat - up, lon - over, lat + up, lon + over], project([lat, lon]), scene.hills.low, say) : null, measured = seen?.doubt ? seen : null;
+  const models = existsSync(join(folder, "models")) ? readdirSync(join(folder, "models")).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(join(folder, "models", f), "utf8"))) : [];
+  const rails = layRails(elements, place, scene, (m) => say(`${folder}: ${m}`), { measured, models });
   if (!rails) return say(`${folder} has no railway above the ground.`);
   writeFileSync(file, `${JSON.stringify({ made: "npm run trains", ...rails })}\n`);
+  addViaducts(folder, say);
+}
+
+/** Puts the viaducts that a city describes into its `rails.json`, without reading the map again. Run it after the ground has changed. */
+export function addViaducts(folder, say) {
+  const read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), { center } = read("place.json"), about = viaductsIn(center); if (!about) return;
+  const scene = read("scene.json"), lines = onMap(about.lines, scene, center); if (!lines.length) return;
+  const rails = layViaducts(read("rails.json"), lines, scene, center), next = clearBlocks(scene, lines.flatMap((v) => v.clear ?? []), Object.assign({}, ...lines.map((v) => v.low))), before = JSON.stringify(scene), after = JSON.stringify(next);
+  writeFileSync(join(folder, "rails.json"), `${JSON.stringify(rails)}\n`);
+  if (after !== before) writeFileSync(join(folder, "scene.json"), after);
+  say(`${folder}: ${rails.viaducts.length} viaducts on ${rails.viaducts.reduce((n, v) => n + v.posts.length / 3, 0)} supports.`);
 }

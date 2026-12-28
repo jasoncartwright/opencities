@@ -97,6 +97,7 @@ The order matters: when two of them pull against each other, the higher one wins
 | **Andy** (`andyszy`) | Everything, without asking William: their own pull requests, everybody else's, and changes to how the whole app looks. Andy decides everything that William does, and his yes counts the same, also where this page says to ask William (William, December 27, 2026). He reviews the app-level pull requests about how the map itself looks and feels, such as light, water, trees, facades and ground. Those with new buttons or features go to William's sessions. The checks and every speed limit stay |
 | **William** (`william-wei-zhu`) | Everything. Obvious screen changes and new gear go to him or Andy, and so do close calls that the six principles don't settle. Only he and Andy decide about licenses, privacy, secrets, costs and who may merge |
 
+- **The scripts know people only by their username.** Trains and `npm run finish` read the usernames in this table, not GitHub's number for each account. If someone renames their account, or a deleted name is taken by somebody else, the table would count the wrong person. Change the table on the day somebody renames their account or leaves. The limit is small, because putting a status on a pull request needs write access to the repository, which GitHub gives to an account, not to a name.
 - **Ben, Boxuan, Rafael, AnushkCoder and szewong take cities and parks, and the few buildings that still need a person** (William, December 27, 2026): one that Claude isn't sure about, or one with a detailed 3D model. All other buildings [merge by themselves](#small-changes-merge-by-themselves), so leave them unassigned.
 - **Claim it first.** Assign the pull request to yourself on GitHub before you start, so nobody reviews the same one twice. Skip one that is assigned to somebody else.
 - **Never merge your own.** Ask one of the others. Only Andy and William may.
@@ -190,7 +191,7 @@ The report starts with what needs a person:
 - **One sheet** with all the pictures, `sheet.jpg`
 
 - **Data lane:** the pull request changes only places and documents. Read the report, look at its pictures, and merge.
-- **Code lane:** it changes something that can run. The command stops before running anything and lists the files. Read them, then run it again with the `--read` it prints. If the code would be useful without the place, suggest a pull request of its own next time.
+- **Code lane:** it changes something that can run. The command stops before running anything and lists the files. Read them, then run it again with the `--read` it prints, which names the pull request's commit and the `main` you were shown. If `main` changed one of its files since, it shows them again and prints a new one. If the code would be useful without the place, suggest a pull request of its own next time.
 
 **Keep what the contributor chose.** If the checks pass and nothing is wrong on the map, merge it as it is. Don't add optional extras, such as a missing Wikidata number, and don't hold a merge for them.
 
@@ -198,12 +199,18 @@ The report starts with what needs a person:
 
 ## Finish with one command
 
-When it is good, `npm run finish -- 31` does the rest. It merges the newest `main` in, checks again if anything changed since the review, merges with `--no-ff` and pushes. Then it waits for the deploy, checks the live page and the certificate, waits for the checks on `main`, and removes the worktree, the branch and the report.
+**Tell your agent `/land 31`.** It checks that you may merge this one and that everything on this page passed for its newest commit. Then it clears it for the next [merge train](#clear-one-for-a-train) with `npm run finish -- 31 --train --at COMMIT`, or merges it with the command below while trains don't land yet, and does the steps after the merge.
+
+**Code that an agent wrote needs a critical review by a model from another family first,** such as GPT for code that Claude wrote. An agent never clears or merges it without one.
+
+When it is good, `npm run finish -- 31` does the rest. It merges the newest `main` in, checks again if anything changed since the review, merges with `--no-ff` and pushes. Then it waits until the live site has the merge, which the site says at `/api/version`, checks the live page and the certificate, waits for the checks on `main`, and removes the worktree, the branch and the report. If the site names a commit without the merge for 8 minutes, it stops, and you run it again later. If the site names no commit at all, it goes by the deploy and the live pages instead.
 
 - Put your fixes in commits in the worktree first. They go in with the merge
 - It thanks the contributor by itself once the live pages work, with links to their work and their certificate. `--thanks FILE` posts your own words instead, which is nicer when you changed something or have an idea for what they could do next
 - `--trailer "Key: value"` adds a line to the end of the merge's message
 - If it stops halfway, solve what it says and run it again. It goes on from where it was
+
+It uses the address that git knows for the main repository, whatever you call it, so it also works beside your own fork.
 
 It works for one full review at a time. Groups of places, and several pull requests that only change buildings, are merged by hand, as below.
 
@@ -211,26 +218,30 @@ It works for one full review at a time. Groups of places, and several pull reque
 
 Review several places from one contributor together, and put them live at once. Take only as many as you can check carefully in one go. A change to a function that other places use goes alone.
 
+Commands by hand on this page use `upstream` for the main repository, `https://github.com/william-wei-zhu/opencities`, because `origin` can be your fork. `git remote -v` shows its name. If it has none, add it once: `git remote add upstream https://github.com/william-wei-zhu/opencities.git`.
+
 1. **Read every one first:** its description, comments, code, licenses, and anything private. If one has a problem, leave it out, ask the contributor, and go on with the rest
 2. **Make one worktree from the newest `main`.** Merge the newest commit of each pull request into it, one merge each, as in the fast lane below: `git merge --no-ff COMMIT -m "Merge pull request #56 from USERNAME/BRANCH" -m "TITLE"`
 3. **Check them all at once:** `npm ci`, `npm run check -- places/us/portland` for each place, then `npm run neighbors`, `npm test` and `npm run typecheck -w site` once. Look for phone numbers and email addresses, because only `npm run review` finds them by itself. Start the site, look at each place's landmarks, and fly its tour
 4. **If one fails,** make the group again without it
-5. **Push them together,** so the site deploys once: `git fetch origin main`, merge it in if it moved and repeat the checks it touches, then `git push origin HEAD:main`, never with force
+5. **Push them together,** so the site deploys once: `git fetch upstream main`, merge `upstream/main` in if it moved and repeat the checks it touches, then `git push upstream HEAD:main`, never with force
 6. **Afterwards,** see that the checks on `main` pass and that each place opens on the live site. Then thank everyone with `npm run thank -- 56 59 63`, and remove the worktree
 
 ## Small changes merge by themselves
 
 William decided this on December 27, 2026: single buildings, and small features that touch only one place, go in by themselves once GitHub's checks and Claude's review pass. Nobody looks at them afterwards, and a shape that looks odd is no reason to. A job on GitHub does it while the repository variable `AUTO_MERGE` is `on`.
 
-**They go in together, at most once an hour** (William, December 27, 2026). Every push to `main` builds the site, and builds cost money, so all that are ready share one push. The same goes by hand: collect approved pull requests that only add or change a single building, and push them together once an hour. The job looks every 20 minutes and whenever `main` changes, but it does nothing until an hour has passed since its last batch.
+**They go in together, at most once an hour** (William, December 27, 2026). Every push to `main` builds the site, and builds cost money, so all that are ready share one push. The same goes by hand: collect approved pull requests that only add or change a single building, and push them together once an hour. The job looks every 20 minutes, whenever `main` changes and whenever checks or a review finish, but it does nothing until an hour has passed since its last batch. The same limit holds for [merge trains](#merge-trains), where a variable can change it.
 
 **It goes in by itself** when all of this is true:
 
 - It changes only files in `buildings/`, `bridges/` and `businesses/`, `postboxes.json`, `SOURCES.md` or `LESSONS.md`, at most 40, in one place that is already live
-- All three checks and Claude's review passed on its newest version, and it joins `main` cleanly
+- All three checks and Claude's review passed on its newest version, and it joins `main` cleanly. Another run of the same check that failed or isn't finished holds it back, and checks that ran for another pull request don't count. Neither do checks from before it was opened, checks from when it or another pull request of the same branch was meant for another branch than `main`, or a yes from Claude while two reviews of it overlapped. Ask for [a new review](#claude-reads-every-pull-request) then
+- `main` hasn't changed, moved or renamed a file that it changes since it last took in `main`, not even for a while. Taking in the newest `main` clears this
+- Joining it to `main` changes only files that GitHub lists for it, and deletes none. Only a pull request that takes back a merge may delete the files that merge added, when it is checked to be exactly that undo and goes alone
 - It isn't a draft. Somebody's first contribution goes in like everyone else's (William, December 27, 2026)
 - Nothing in it links to a closed map or site, has a phone number or an email address, or says that it is a private home
-- No reviewer has commented on it
+- No reviewer has commented on it, and it has at most 100 comments, so that the job can read them all
 
 **Everything else waits for a person:** new places, detailed 3D models, a place's map and facts, and all code. To hold one back, comment on it or add the label `hold`.
 
@@ -238,7 +249,44 @@ William decided this on December 27, 2026: single buildings, and small features 
 
 - **When somebody reports that something is wrong,** revert that one merge on `main`. Every pull request in a batch has its own merge commit, so the others stay. Then add the label `taken-back`, and tell the contributor kindly what to change
 - **Two taken back among the last ten** stop the job, until somebody has improved the rules
-- **The job thanks everyone right after the merge,** with a link to their certificate, before the change is live. The comment says that the links work soon, usually within the hour. When posting fails, a later round does it. It never thanks twice, and never for a change that was taken back. For every other merge, `npm run finish` or `npm run thank -- NUMBER` thanks people once it is live
+- **The job thanks everyone right after the merge,** with a link to their certificate, before the change is live. The comment says that the links work soon, usually within the hour. When posting fails, a later round does it. It never thanks twice, and never for a change that was taken back. For every other merge, `npm run finish` or `npm run thank -- NUMBER` thanks people. They say that a change is live only when the live site has it, and otherwise that it will be soon
+
+## Merge trains
+
+A merge train joins every small change that is ready and everything that a maintainer cleared, checks them together, and puts them on `main` with one push. It leaves with whatever is ready, even a single one. `site/scripts/train.mjs` holds the rules, and `site/scripts/run-train.mjs` runs them in three jobs of `.github/workflows/auto-merge.yml`:
+
+1. **Compose** joins them on the newest `main`, one merge commit each. It waits while the checks on `main` itself fail, except for the one pull request that [takes back](#when-a-change-breaks-main) what broke them
+2. **Check** builds the same train again and runs the same three checks as a pull request, except whose name is in `by`, because each pull request's own checks have said that. It is the only job that runs anything from a pull request, so it has no secrets
+3. **Land** asks GitHub again about every one of them, then pushes. If a check, a review, a label or a comment changed meanwhile, nothing lands, and the next train leaves without that one. It never forces, and it pushes only when `main` is still where it was while it asked
+
+**The repository variable `TRAINS` decides what they do.** `land` lets them update `main`, `off` stops them, and without it they only report in the summary of each run what they would have landed. Until trains land, small changes still go in as described above, without a train. `AUTO_MERGE` stops both. To try one, start "Merge small changes" by hand on GitHub: until trains land, that never pushes anything.
+
+- **When `main` moves during the checks,** the same pull requests join the new `main` and still land, if they fit and every rule still holds (Andy, December 28, 2026). That exact mix is then checked on `main` afterwards, not before, just as when the job merged without trains. A bad mix could be live until somebody fixes it. When one of the train's files changed on `main` too, or would come out differently than it was checked, nothing lands, and the next train checks the two edits together
+- **While the checks on `main` fail,** no train leaves or lands. The newest clear answer counts, because the newest commit is usually still being checked. Only one train may go then: the pull request that takes back the merge blamed for this very failure, alone, and only while `TAKE_BACK` is `on`. Switching it off also stops one that is already open. It is checked like any train, and asked again right before the push. The App in `TAKE_BACK_APP` opened it, by GitHub's own record of the author. The checks of `main` are read again, and they still blame the merge that it takes back, for the same failed check and the same attempt of it. It is still the one commit that undoes that merge and nothing else. It lands only on the very version of `main` it was checked on, so if `main` moved, the next train checks it again. Only what these checks let through in the same try may land while `main` fails, never what a pull request's own text says, because anybody can edit that. Last of all, right before the push, the failed check is read once more: it must still be the same attempt, finished and failed. The pull request must still have the head that was checked, and the newest clear answer of the checks on `main` must still fail, because a newer version may have passed meanwhile. Fewer than two others may have landed within a day, counted by when they landed, or still be open. The list of checks on `main` is read last, after `main` and its pushes, and the answer comes from it alone. In that same last list, the failed check must still be the first failure after the newest version of `main` that passed, in the order of `main` and at the same attempt. Every push since that pass needs a finished, failed check. So a rerun started meanwhile, or a newer version that passed, stops it even when a later version fails too. Every other train needs that answer to pass. If anything is unclear, nothing lands
+- **At most one train an hour lands,** which is the owner's limit from above. The repository variable `TRAIN_MINUTES` changes it, and `0` means no wait. Set it to `0` once the live site follows a release branch, because then landing no longer builds the site
+- **When a train fails,** the others go on together, and the failed one is tried again by halves. Only one that fails alone twice within a day stays out, until it has a new commit or that day is over. A check that stopped or gave no answer never counts against anyone. When `main` itself breaks twice in a day before its own checks say so, a good one can stay out by mistake until that day is over
+- **One that conflicts** stays out of this train, and the others go on
+- **A train never changes `.github/`, and never adds a symbolic link,** also not one that a person cleared. A person merges that. What a cleared one changes, and so who may clear it, comes from git, which lists every file and where a renamed one was
+- **Every landed pull request gets a comment** that says a train landed it, and the label `merged-by-itself`. The rules above for changes that were taken back stay the same
+
+### Clear one for a train
+
+First `npm run review -- 31 --train` prepares everything to read, as the usual review does, but runs none of the pull request's code: no install, checks, site or pictures. What you read is the pull request's own commit joined with `main` by git alone. It refuses a worktree with changes or commits of its own, and a branch from before the file for each city, which its contributor brings up to date with `npm run split` first, since a train never moves those lines. Where it changes code, it lists the files and stops until you read them and add the `--read COMMIT:MAIN` it prints, the pull request's commit and the `main` it was shown with. When `main` has changed one of its files since, it shows them again and asks for a new one. It records which commit you read. Then `npm run finish -- 31 --train --at COMMIT` pushes nothing and runs none of its code either. `COMMIT` is the whole commit, all 40 characters, that you said yes to, and it refuses if the pull request is at another one, or if the review recorded another one. It checks that the files in the worktree are still the ones you read, and waits until the jobs places, tests and build of GitHub's own checks each ran and passed on that commit. One that was skipped or is missing doesn't count. A plain `npm run finish -- 31` never takes that record, because nothing ran: it needs `npm run review -- 31`. It marks that exact commit with the status `train`, which names #31, its address and the first 12 characters of the `main` you read it on, and the next train takes it, also when it is a city or code. `npm run finish -- 31 --not` takes that back until the train lands it.
+
+- **Only people in "Who can merge" count,** and only those whose row starts with "Everything" for their own. Those whose row starts with "Cities and parks" clear only pull requests that change nothing outside `places/`. Docs, scripts, the engine, workflows and anything else need somebody with "Everything". A row that starts with other words clears nothing. Every train reads the table again on the exact `main` that it pushes onto, so keep its form: the name in bold, then the username in code, and those first words
+- **A mark counts only for the pull request that it names,** and only on a commit that no other open pull request has as its newest. `npm run finish` refuses to clear such a commit
+- **Any other `train` status takes it off the train,** whoever set it. Anyone who may write statuses could take one off this way, but never put one on, so that is the safe side
+- **What you read stops counting once `main` changes one of its files.** That is asked when you clear it, when a train leaves and when it lands, also for a change on `main` that was taken back. Its files include those that joining it changes: where `main` renamed a file it edits, git carries the edit along, and the new name counts too. It then waits with "main has changed FILE since someone read it". Review it again with `--train`, and clear it again. A mark without the `main` that was read, or one that names no single commit on `main`, counts as no mark
+- **One that someone read waits when an earlier one in the same train changes one of its files,** since landing after it would change what was read. That is asked when the train leaves and again when it lands. It goes in a later train, and is then read again
+- **A new commit isn't cleared.** Neither is one where a maintainer commented, or anyone else wrote a review, after the clearing, or changed what they wrote before. Look at it, then clear it again. The label `hold` stops it too
+- **All the other rules stay:** it is open, no draft, has no conflicts, no maintainer still asks for changes, and its checks passed. Only the limits for small changes don't count, because you looked at the files
+- **Claude has to be done with that commit.** Only where it read everything and said "Claude isn't sure, so a person decides" is clearing it afterwards your decision. Where it found something to change, couldn't read or review it, or gave no answer, clearing doesn't help. Get a new answer from Claude, or if it is wrong, say why in a comment and merge with `npm run finish -- 31`
+- **Your fixes have to be in the pull request.** A train doesn't see commits in the worktree, so the command refuses until you push them to its branch
+- **While `TRAINS` isn't `land`,** a cleared one only shows up in the report. `npm run finish -- 31` still merges it
+- **Code that goes by train needn't run on your computer.** GitHub's checks and the train's own check run it in a container, so `--train` reads its diff and runs nothing. Run it yourself only after reading it
+- **After a review with `--train`,** the worktree holds what you read, without a branch. `npm run review -- 31` puts it back on `review-31` at the pull request's commit, unless it holds changes or commits of its own. Git never overwrites a file that it ignores there, and the command stops instead
+- **After it landed,** run `npm run finish -- 31` for the rest
+- **Without `--train`,** `npm run finish -- 31` also stops when `main` has changed one of the files of code that you read, and asks for a new review. It does the same when a commit made after the review adds or changes a file that can run, also after a review of data alone. Neither the review nor finish lets git overwrite a file that is ignored or not yet added, or the folder that holds one: they stop before the merge instead. Only build output in `packages/opencities/dist/` may go
 
 ## The release branch
 
@@ -246,8 +294,39 @@ William decided this on December 27, 2026: single buildings, and small features 
 
 - **It runs while the repository variable `RELEASE` is `on`.** Otherwise it only says in the summary of its run what it would do. `site/scripts/release.mjs` has the rules, and `node site/scripts/release.mjs` shows the same on your computer
 - **It only goes forward,** to a version that is on `main` and whose own checks there passed. A check that was stopped or gave no answer isn't a pass. Never push to `release` by hand
-- **When a version fails,** `release` stays where it is until a newer one passes. If nothing passes for an hour, the job opens an issue that names the first version that failed. Fix or revert that one on `main`. The issue closes by itself once `release` has moved. A check that somebody stopped blames no version: start it again
+- **It builds nothing yet.** Vercel would build the site again for every move, even for a version that it built for `main`, so `site/vercel.json` turns builds of `release` off until the live site follows it. To make it move less often, set the repository variable `RELEASE_MINUTES` to the least number of minutes between two moves. With it set, nothing moves until GitHub's list of pushes shows the last move. Without it, or with `0`, nothing waits
+- **When a version fails,** `release` stays where it is until a newer one passes. If nothing passes for an hour, the job opens an issue that names the first version that failed. Fix or revert that one on `main`, unless the job [does it by itself](#when-a-change-breaks-main). The issue closes by itself once `release` has moved. A check that somebody stopped blames no version: start it again
 - **Speed is only advice for now.** The summary says what the benchmark machine measured, and whether it would have held the version back
+
+## When a change breaks main
+
+When the checks of `main` fail, a job looks for the merge that broke it and takes that back, so `release` can go on. `site/scripts/take-back.mjs` has the rules. It looks after every check of `main` and twice an hour, and does one step each time.
+
+**How it finds the merge:**
+
+1. **It starts the failed checks once more.** Only clear signs that the code failed count, the same ones twice on the same version: a test whose own assertion or plain error failed and whose report is complete, the errors that `npm run check` and `npm run neighbors` print, and errors of the compiler. It reads them in the logs. Any job that was stopped or ran out of time, a report that was cut off, an error line from the runner anywhere in the log, a test that was killed or ran out of time or memory, a network error, a runner that went away, or anything else blames nobody, and a person looks
+2. **If several merges landed between two checks,** it tests the one in the middle with the workflow "Check one version", until one is left. That workflow has other check names, no keys and no cache, so it can't let a pull request in or change what `main` uses. Only the runs that this job asked for, for this attempt of the failed check, count
+3. **It tests the version before once more.** If that fails now too, something outside the change broke
+4. **If a newer version passes in the meantime,** nothing is taken back
+
+**Then it opens a pull request that undoes the whole merge.** That gets the same checks as any other, and it lands only with a merge train, never one by one. Once the checks on `main` pass again, because a later attempt passed or the failure went away, nothing needs taking back: it stays out of every train, and a person closes it. The job never pushes to `main`, and it looks at `main` once more just before it opens the pull request. Once it has landed, the job adds the label `taken-back` to the original and tells the contributor kindly what failed and how to bring it back, naming the commit that took it back. If someone changed the pull request, it does neither and asks a person. If someone edited the first line of its text, which says what it took back, so that it is missing, incomplete or names another pull request than its branch `take-back/<number>`, the job never guesses: it asks a person once in a comment on that pull request itself, and nothing more is taken back until a person has looked. Such a pull request doesn't land by itself either: it has to stay the one commit that the job made, with a text that nobody edited. Just before it lands by itself, later work on `main` is looked at once more, as below.
+
+**It leaves these to a person,** and says why in the issue "The release branch is stuck":
+
+- A push that isn't a plain merge of one pull request, such as a direct commit or a branch that was brought up to date and pushed as `main`
+- A change to `.github`, and anything that takes something back itself
+- Any later version of `main`, unless the merge changed only one place's own folder and the later ones only the folders of places whose maps don't overlap it, as `npm run neighbors` decides. It compares the maps on `main` and after the take-back, because taking a change back can make a map larger again. Later work may build on it. A place that it can't read counts as overlapping
+- A merge that git can't undo cleanly, or one whose files later work changed, moved or removed
+- A list of runs that it couldn't read in full
+- A third one within a day, counted by when the others landed, or a second one while the first is still open. Only the App and the branch `take-back/<number>` in this repository say which ones count, because anybody can edit the text of a pull request. This is asked again right before one lands
+- A confirmed slowdown, once the timing can show one: it will be reported, and a person decides
+
+**To switch it on,** a maintainer does this once:
+
+1. **Set `RELEASE` to `on`,** because the job reports in the issue that the release job opens
+2. **Make a GitHub App** that may write contents and pull requests, and install it only on this repository. GitHub holds back the checks of a pull request that a job opens with its ordinary key, so the job needs its own. Don't let the App push past the rules of `main`
+3. **Put its id in the repository variable `TAKE_BACK_APP`,** which also tells the merge trains whose pull request may mend a failing `main`, and its private key in the secret `TAKE_BACK_KEY` of the environment `merge`
+4. **Set the repository variable `TAKE_BACK` to `on`.** Any other value switches it off: then it only says in the summary of its run what it would do, and no pull request that takes something back lands, also one that is open already. A job reads it when it starts, like `TRAINS` and `AUTO_MERGE`, because the workflow's own key can't read the repository's variables: turning it off stops the next job, and cancelling the running auto-merge run stops one that is landing already. Without the App, it still finds the merge and asks a person to take it back
 
 ## Claude reads every pull request
 
@@ -259,7 +338,7 @@ Every ten minutes and whenever `main` changes, a job on GitHub lets Claude read 
 | Red cross, "Claude found something to change" | The contributor changes it, or answers that Claude is wrong |
 | Yellow dot, "Claude isn't sure, so a person decides" | A person decides. Don't wait for the dot to change, because it stays until there is a new version |
 | Yellow dot, "Claude is reading it" | Wait a few minutes |
-| Red cross, "Claude couldn't …" | Claude couldn't read some files or gave no answer, so a person decides |
+| Red cross, "Claude couldn't …" | Claude couldn't read some files or gave no answer, so a person decides. Clearing it for a train doesn't count then: a person merges it with `npm run finish -- 31` |
 
 - **Small changes to one place** go live by themselves only when it passes
 - **When it stops a city or a building, you don't need to look at it.** Claude's comment tells the contributor what to change, and the pull request comes off your list, unless you started on it or claimed it. It comes back when a new version passes, when Claude isn't sure, or when the contributor answers that Claude is wrong. It is never closed for this
@@ -295,12 +374,12 @@ What is left for you:
 - [ ] Merge the good ones, one `--no-ff` merge for each pull request, and push them together, so the site deploys once:
 
 ```sh
-cd ../opencities-review && git fetch origin main && git checkout --detach origin/main
+cd ../opencities-review && git fetch upstream main && git checkout --detach upstream/main
 git merge --no-ff COMMIT -m "Merge pull request #56 from USERNAME/BRANCH" -m "TITLE"
-git push origin HEAD:main
+git push upstream HEAD:main
 ```
 
-Use the commit that the report names, and run the review again if the pull request has a newer one. If `main` moved, check again only when the command that the review printed lists a file. Then thank everyone at once with `npm run thank -- 56 59 63`. It waits until each certificate works, and never thanks anyone twice. Keep the folder for next time.
+Use the commit that the report names, and run the review again if the pull request has a newer one. These don't go through `npm run finish -- 31 --train --at COMMIT`, because the fast lane keeps no record of each review that it needs. If `main` moved, check again only when the command that the review printed lists a file. Then thank everyone at once with `npm run thank -- 56 59 63`. It waits until each certificate works, and never thanks anyone twice. Keep the folder for next time.
 
 **One landmark's 3D model counts as a building** when the pull request changes only that landmark: its files in `models/` and `near/`, its own lines in `scene.json`, `facts.json` and `place.json`, and its license notice in `SOURCES.md`. `npm run review -- buildings` doesn't take these yet, so do the same by hand: merge the newest `main` in a worktree, run `npm run check -- places/sg/singapore` and `npm test`, compare `scene.json` with `main` to see that only that landmark's blocks left, and take the two pictures. Lau Pa Sat (#86) was the first.
 
@@ -357,14 +436,14 @@ GitHub answers about 5,000 requests an hour for each account, and fewer when man
 The checks themselves are under "Our six principles".
 
 1. **Pick one.** First-time contributors first, then the oldest open pull request: `gh pr list --state open --json number,title,createdAt --jq 'sort_by(.createdAt)'`
-2. **Read before you run.** Read the description, and every change outside `places/`. See what changed in the rules since the branch started: `git diff $(git merge-base origin/main <branch>) origin/main -- AGENTS.md BUILDING.md`
+2. **Read before you run.** Read the description, and every change outside `places/`. See what changed in the rules since the branch started: `git fetch upstream main && git diff $(git merge-base upstream/main <branch>) upstream/main -- AGENTS.md BUILDING.md`
 3. **Merge `main` into it, in a separate worktree.** Fix conflicts by keeping both sides' intent. Run `npm ci` in the worktree, because a link to another folder's `node_modules` tests that folder's code instead
 4. **Run the checks and look at the pictures.** Bring it up to today's rules where `npm run check` fails. Its warnings and ideas can wait
    - If the pull request improves a place that is already live, look only at what it changed
    - The contributor's before and after pictures show that a shared change leaves other places as they were. Open another city yourself only when they are missing or look wrong
    - Don't write extra tests for something the pull request's own tests cover. If something odd happens, try it once more first
    - An inside is of a public place: open its `public` page, and see that it says anyone may visit. The model shows no staff, security or private rooms. See [interiors.md](interiors.md)
-5. **Merge.** Push the fixes to the contributor's branch, so the pull request stays theirs. Only the four people in "Who can merge" can update `main`. Use `npm run finish`, or merge locally with `--no-ff` and push from your own account
+5. **Merge.** Push the fixes to the contributor's branch, so the pull request stays theirs. Only the people in "Who can merge" can update `main`. Use `/land` or `npm run finish`, or merge locally with `--no-ff` and push from your own account
 6. **Finish.** Follow "After a merge" in [AGENTS.md](../AGENTS.md): check the live site, thank the contributor and clean up. Thank them as soon as the live page and their certificate work. The check on `main` takes about 3 minutes and repeats what already passed, so look at it last, before you clean up
 
 ## Sources

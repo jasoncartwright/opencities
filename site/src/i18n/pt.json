@@ -448,6 +448,7 @@
   "privacy.services": "Serviços que usamos",
   "privacy.services.host": "O site é hospedado pela Vercel, que trata dados básicos de cada solicitação, como seu endereço IP, para entregar as páginas e mantê-las seguras. A Cloudflare entrega os arquivos dos mapas e trata os mesmos dados.",
   "privacy.services.exa": "Quando você abre um edifício ou uma atração de um parque, nosso servidor pode enviar o nome e o endereço à <a>Exa</a>, um serviço de busca, para encontrar informações. Nada sobre você é enviado.",
+  "privacy.services.apps": "Se você conectar um aplicativo como Claude, ChatGPT ou Codex ao OpenCities, ele envia ao nosso servidor o que procura, como o nome de uma cidade ou de um edifício. Usamos isso só para responder e não armazenamos.",
   "privacy.github": "Se você contribuir",
   "privacy.github.public": "As contribuições são feitas no GitHub. Seu nome de usuário e o que você envia são públicos lá.",
   "privacy.github.shown": "Seu nome de usuário e sua foto do GitHub também aparecem na página de colaboradores e no seu certificado.",

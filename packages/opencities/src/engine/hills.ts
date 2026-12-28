@@ -97,7 +97,15 @@ export function paintFlat(renderer: THREE.WebGLRenderer, paint: Paint, [west, no
   renderer.setRenderTarget(target);
   renderer.setClearColor(0x000000, 0);
   renderer.clear();
-  aside(renderer, () => renderer.render(only, eye));
+  // This private scene contains uncullable layers in exact paint order.
+  // Sorting them only computes unused bounding spheres for disposable buffers.
+  const sorting = renderer.sortObjects;
+  try {
+    renderer.sortObjects = false;
+    aside(renderer, () => renderer.render(only, eye));
+  } finally {
+    renderer.sortObjects = sorting;
+  }
   renderer.setRenderTarget(before);
   renderer.setClearColor(color, alpha);
   used.forEach((m) => m.dispose());

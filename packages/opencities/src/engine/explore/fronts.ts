@@ -62,15 +62,21 @@ export function reach(solids: Solid[], x: number, y: number, z: number, dx: numb
 }
 
 type Front = { left: number; right: number; sill: number; floor: number; top: number; awning: boolean };
+// Reserve the full possible span before the async fitting pass trims it to the wall.
+export function frontReach(shop: Shop, wide: number, seed = seedOf(shop.id)) {
+  const kind = waresOf(shop);
+  const big = kind === WARES.market || kind === WARES.table || kind === WARES.bicycle;
+  return Math.max(wide + 0.3, (big ? 5.7 : 4.2) + 1.8 * (seed * 17 % 1)) / 2 + 0.6;
+}
+
 /** Left is negative. Only the signs, never another window's size, decide where two shops meet. A window also stops short of a street plate that hangs as low as its glass. */
 export function fitFront(world: World, roads: Roads, sign: Sign, neighbors: Sign[], plates: Plate[] = []): Front | null {
   const { shop, wall, x, y, z, nx, nz, wide } = sign;
   if (!solidWall(wall)) return null;
-  const seed = seedOf(shop.id), kind = waresOf(shop), top = y - TALL / 2;
-  const big = kind === WARES.market || kind === WARES.table || kind === WARES.bicycle;
-  const half = Math.max(wide + 0.3, (big ? 5.7 : 4.2) + 1.8 * (seed * 17 % 1)) / 2;
+  const seed = seedOf(shop.id), top = y - TALL / 2;
+  const limit = frontReach(shop, wide, seed);
   // Reach a little further to meet the next shop, so no strip of wall is left between them.
-  let left = -half - 0.6, right = half + 0.6;
+  let left = -limit, right = limit;
   for (const other of neighbors) {
     if (other === sign) continue;
     const dx = other.x - x, dz = other.z - z, along = dx * nz - dz * nx, off = dx * nx + dz * nz;
@@ -88,8 +94,8 @@ export function fitFront(world: World, roads: Roads, sign: Sign, neighbors: Sign
     if (o.nx * nx + o.nz * nz < 0.7 || Math.abs(dx * nx + dz * nz) > 1.5 || o.y - o.tall / 2 > top + 0.05) continue;
     if (along < 0) left = Math.max(left, -end); else right = Math.min(right, end);
   }
-  if (left === -half - 0.6) left = -half;
-  if (right === half + 0.6) right = half;
+  if (left === -limit) left += 0.6;
+  if (right === limit) right -= 0.6;
   if (left >= 0 || right <= 0 || right - left < 2.2) return null;
   const walls = world.near(x, z, 6).filter(({ box }) => box.min.x <= x + 6 && box.max.x >= x - 6 && box.min.z <= z + 6 && box.max.z >= z - 6);
   const ground = (d: number, out = 0.06) => world.ground(x + nz * d + nx * out, z - nx * d + nz * out);

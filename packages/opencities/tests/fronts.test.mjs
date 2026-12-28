@@ -213,3 +213,14 @@ test("every San Francisco window has an outside wall and misses the other window
   }
   assert.ok(fitted.size > 2000, `${fitted.size} windows`);
 });
+
+test("illustrative bays leave room for the glass beyond a narrow shop sign", async () => {
+  const { signedBay } = await import("../src/engine/explore/frontage.ts");
+  const s = sign();
+  const front = fitFront(world, roads, s, [s]);
+  const edge = { x: 0, z: 0, dx: 1, dz: 0 };
+  assert.ok(front.right > 1.5);
+  assert.equal(signedBay(edge, 1.5, 4, [s]), true);
+  assert.equal(signedBay(edge, -4, -1.5, [s]), true);
+  assert.equal(signedBay(edge, 5, 8, [s]), false);
+});

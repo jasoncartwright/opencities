@@ -448,6 +448,7 @@
   "privacy.services": "사용하는 서비스",
   "privacy.services.host": "이 사이트는 Vercel에서 호스팅합니다. Vercel은 페이지를 안전하게 전송하기 위해 IP 주소와 같은 기본적인 요청 정보를 처리합니다. 지도 파일은 Cloudflare가 전송하며, 같은 정보를 처리합니다.",
   "privacy.services.exa": "건물이나 공원의 명소를 열면 정보를 찾기 위해 저희 서버가 그 이름과 주소를 검색 서비스인 <a>Exa</a>에 보낼 수 있습니다. 사용자에 관한 정보는 보내지 않습니다.",
+  "privacy.services.apps": "Claude, ChatGPT, Codex 같은 앱을 OpenCities에 연결하면 앱이 도시나 건물 이름처럼 찾는 내용을 저희 서버로 보냅니다. 답변하는 데만 사용하고 저장하지 않습니다.",
   "privacy.github": "기여하는 경우",
   "privacy.github.public": "기여는 GitHub에서 이루어집니다. 사용자 이름과 제출한 내용은 그곳에 공개됩니다.",
   "privacy.github.shown": "사용자 이름과 GitHub 사진은 기여자 페이지와 인증서에도 표시됩니다.",

@@ -304,6 +304,14 @@ test("a path over a small arched bridge follows the curve of its model, and not 
   }
 });
 
+test("a street follows the deck that a model measured, also where the map would leave it in the river", () => {
+  const p = project([54.776, -1.578]), way = (points, tags = {}) => ({ type: "way", tags: { highway: "pedestrian", ...tags }, nodes: points.map(String), geometry: points.map(([x, y]) => p.from([x * 2, y * 2])) });
+  // The banks are as high as the deck, and the ground between them drops 10 m to the water.
+  const ground = ([x]) => (Math.abs(x) < 30 ? 20 : 30), ways = [way([[-200, 0], [-40, 0]]), way([[-40, 0], [0, 0], [40, 0]], { bridge: "yes" }), way([[40, 0], [200, 0]])];
+  const middle = (more) => { const { V, h, lines } = levels(ways, { to: (q) => p.to(q).map((v) => v / 2), ground, ...more }); return h[lines.find((l) => l.bridge).path.find((v) => Math.abs(V[v].x) < 1)]; };
+  assert.ok(Math.abs(middle({ told: (x) => (Math.abs(x) <= 45 ? 31 : undefined) }) - 31) < 0.3);
+});
+
 test("trees that fill a park evenly stay off a model's low terrace", () => {
   const ring = [[-150, -150], [150, -150], [150, 150], [-150, 150], [-150, -150]].map(([e, n]) => { const [lat, lon] = at(e, n); return { lat, lon }; });
   const wood = { type: "way", id: 9, tags: { natural: "wood" }, geometry: ring }, spot = at(0, 0);

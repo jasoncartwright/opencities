@@ -4,6 +4,7 @@ import { railFragment, railVertex, trainFragment, trainVertex, wireFragment, wir
 import { footingOf, platformOf } from "./footing.ts";
 import { type Crossing, gatesOf } from "./gates.ts";
 import { timeline, type Way } from "./timetable.ts";
+import { drawViaducts, type Viaduct } from "./viaducts.ts";
 
 /** One car of a train. `long` is its length in meters. `paint` is the color of its sides, of the band over its windows, of its lowest part and of its roof. Its `doors` can have a color of their own, and a line of the color `low` can run along its bottom. The front of a car with a `nose` narrows over that many meters, and can have a color of its own, `front`. */
 export type Coach = { long: number; paint: [string, string, string, string]; low?: string; doors?: string; front?: string; nose?: number; look?: "loco" | "wagon" };
@@ -18,8 +19,10 @@ export type Rails = {
   cars: Record<string, Coach>;
   /** The cars of each train from front to back. One written with a minus runs backward. */
   trains: Record<string, { cars: string[]; speed: number }>;
-  /** Tracks, each with what kind it is before its line: 0 for one with wires, 1 for one without. On a bridge they are 2 and 3, and 4 and 5 where no posts may stand under it, such as over a street. */
+  /** Tracks, each with what kind it is before its line: 0 for one with wires, 1 for one without. On a bridge they are 2 and 3, and 4 and 5 where no posts may stand under it, such as over a street. 6 lies on one of the `viaducts`. */
   tracks: number[][];
+  /** Viaducts that carry several tracks, with their columns and stations. */
+  viaducts?: Viaduct[];
   platforms: number[][];
   /** Flat roofs over platforms. */
   roofs?: number[][];
@@ -47,12 +50,17 @@ export function lineOf(line: number[], from = 0): Point[] {
 /** How thick a platform is where nothing is under it. */
 const THICK = 1.4;
 /** Triangles collected for one square of the map. */
-class Corners {
+export class Corners {
   position: number[] = []; normal: number[] = []; about: number[] = []; index: number[] = [];
   private corner(p: Point, n: [number, number, number], u: number, v: number, kind: number) { this.position.push(p.x, p.y, p.z); this.normal.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0); return this.about.push(u, v, kind) / 3 - 1; }
   add(p: Point, n: [number, number, number], u: number, v: number, kind: number) { this.index.push(this.corner(p, n, u, v, kind)); }
   quad(a: Point, b: Point, c: Point, d: Point, n: [number, number, number], u: [number, number, number, number], v: [number, number, number, number], kind: number) {
     const [i, j, k, l] = [a, b, c, d].map((p, q) => this.corner(p, n, u[q], v[q], kind));
+    this.index.push(i, j, k, i, k, l);
+  }
+  /** Four corners of a round face, each with its own direction. */
+  round(p: Point[], n: [number, number, number][], u: number[], v: number[], kind: number) {
+    const [i, j, k, l] = p.map((q, m) => this.corner(q, n[m], u[m], v[m], kind));
     this.index.push(i, j, k, i, k, l);
   }
   done() {
@@ -66,7 +74,7 @@ class Corners {
   }
 }
 /** What a corner belongs to, for the shader. */
-const BED = 0, SLOPE = 1, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6;
+const BED = 0, SLOPE = 1, STEEL = 2, STONE = 3, EDGE = 4, LINE = 5, ROOF = 6, PAINTED = 7;
 
 /** The outline of a car from below one side, over the roof, to below the other: half its width, and meters above the rails. */
 const SHELL: [number, number][] = [[1.28, 0.35], [1.38, 0.7], [1.43, 1.3], [1.43, 2.7], [1.36, 3.15], [1.17, 3.53], [0.85, 3.78], [0.4, 3.9]];
@@ -118,18 +126,18 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   let count = 0;
   for (const track of data.tracks) {
     if (++count % 60 === 0) await rest();
-    const line = lineOf(track, 1), bridge = track[0] > 1, posted = track[0] < 4;
+    const line = lineOf(track, 1), carried = track[0] === 6, bridge = track[0] > 1 && !carried, posted = track[0] < 4;
     let gone = 0, post = 9;
     const sides = line.map((p, i) => { const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [-(b.z - a.z) / l, (b.x - a.x) / l]; });
     const beside = (i: number, off: number, down: number): Point => ({ x: line[i].x + sides[i][0] * off, y: line[i].y - down, z: line[i].z + sides[i][1] * off });
     /** Where the slope beside the track meets the ground. */
     const foot = (i: number, way: number): Point => { let drop = Math.max(0.3, line[i].y - ground(line[i].x, line[i].z)); for (let k = 0; k < 2; k++) { const p = beside(i, way * (HALF + drop * 1.5), 0); drop = Math.max(0.3, Math.min(14, line[i].y - ground(p.x, p.z) + 0.3)); } return beside(i, way * (HALF + drop * 1.5), drop); };
-    const feet = bridge ? [] : line.map((_, i) => [foot(i, -1), foot(i, 1)]);
+    const feet = bridge || carried ? [] : line.map((_, i) => [foot(i, -1), foot(i, 1)]);
     for (let i = 0; i + 1 < line.length; i++) {
       const long = Math.hypot(line[i + 1].x - line[i].x, line[i + 1].z - line[i].z), { bed, over } = squareAt(line[i]), v: [number, number, number, number] = [gone, gone, gone + long, gone + long];
       bed.quad(beside(i, -HALF, 0.2), beside(i, HALF, 0.2), beside(i + 1, HALF, 0.2), beside(i + 1, -HALF, 0.2), [0, 1, 0], [-HALF, HALF, HALF, -HALF], v, BED);
       over.quad(beside(i, -1.35, 0), beside(i, 1.35, 0), beside(i + 1, 1.35, 0), beside(i + 1, -1.35, 0), [0, 1, 0], [-1.35, 1.35, 1.35, -1.35], v, BED);
-      for (const way of [-1, 1]) {
+      if (!carried) for (const way of [-1, 1]) {
         const out: [number, number, number] = [sides[i][0] * way, 0, sides[i][1] * way];
         if (bridge) {
           const a = beside(i, way * 2.3, -0.1), b = beside(i + 1, way * 2.3, -0.1), c = beside(i + 1, way * 2.3, 1.5), d = beside(i, way * 2.3, 1.5);
@@ -144,10 +152,12 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
         bed.quad(beside(i, -2.3, 1.5), beside(i, 2.3, 1.5), beside(i + 1, 2.3, 1.5), beside(i + 1, -2.3, 1.5), [0, -1, 0], [0, 0, 0, 0], v, STEEL);
         if (posted) for (; post < gone + long; post += 18) { const t = (post - gone) / long, p = { x: line[i].x + (line[i + 1].x - line[i].x) * t, y: line[i].y + (line[i + 1].y - line[i].y) * t, z: line[i].z + (line[i + 1].z - line[i].z) * t }, low = ground(p.x, p.z); if (p.y - low > 6.5 || (p.y - low > 3 && line.length > 2)) box(bed, p, sides[i][1], -sides[i][0], 0.8, 2, low - 1, p.y - 1.5, STONE); }
       }
-      if (![1, 3, 5].includes(track[0])) wires.push(line[i].x, line[i].y + 5.7, line[i].z, line[i + 1].x, line[i + 1].y + 5.7, line[i + 1].z);
+      if (![1, 3, 5, 6].includes(track[0])) wires.push(line[i].x, line[i].y + 5.7, line[i].z, line[i + 1].x, line[i + 1].y + 5.7, line[i + 1].z);
       gone += long;
     }
   }
+  await rest();
+  const viaducts = data.viaducts?.length ? drawViaducts(data.viaducts.map((v) => ({ ...v, path: lineOf(v.line) })), ground, squareAt) : null;
   await rest();
   const footing = footingOf(data);
   for (const flat of data.platforms) {
@@ -220,6 +230,13 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
   posts.frustumCulled = false; posts.renderOrder = 11;
   disposable.push(posts.geometry, posts.material as THREE.Material, posts);
   if (list.length) group.add(posts);
+  // The iron bars of viaducts, all of one shape.
+  let bars: THREE.InstancedMesh | null = null;
+  if (viaducts?.bars.length) {
+    const shape = new Corners(); box(shape, { x: 0.5, y: 0, z: 0 }, 1, 0, 0.5, 0.5, -0.5, 0.5, PAINTED);
+    bars = new THREE.InstancedMesh(shape.done(), posts.material, viaducts.bars.length); viaducts.bars.forEach((m, i) => bars!.setMatrixAt(i, m));
+    bars.frustumCulled = false; bars.renderOrder = 11; disposable.push(bars.geometry, bars); group.add(bars);
+  }
   await rest();
 
   // Trains. All cars of one kind are drawn together.
@@ -295,6 +312,7 @@ export async function buildRails(data: Rails, ground: Ground, skin: Skin, rest: 
     /** Leaves out what is too small to see from far away. */
     follow(distance: number) {
       posts.visible = wire.visible = distance < 1600;
+      if (bars) bars.visible = distance < 1600;
       if (lifts) lifts.group.visible = distance < 2600;
     },
     dispose() { group.removeFromParent(); for (const d of disposable) d.dispose(); },

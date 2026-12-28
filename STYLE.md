@@ -12,6 +12,7 @@ Every city should feel like part of the same map. These are the shared standards
 - **Calm colors.** Use the color of the material in soft daylight. Save strong colors for buildings that really have them.
 - **Shapes before details.** Get the height, setbacks and roof right first. The viewer adds windows.
 - **Roofs people can read.** A pitched roof has rows of tiles, or seams when it is pale metal, with a ridge, a gutter and eaves that reach past the wall. The viewer draws them on every pitched roof, and they fade with distance. Floors stop at the gutter, and a gable has its own small windows.
+- **Low houses with their own roofs.** Where low houses have flatter roofs in mixed shapes, add a list of colors called `clay` beside `tiles` in a `style.json`, as `places/br/sao-paulo/style.json` does. Low houses then get single slopes, gables and peaks at their own pitch in the `clay` colors, and the other pitched roofs keep `tiles`. The shapes are typical, not recorded for each house.
 - **Enough, not more.** Most buildings need 1 to 10 sections. Famous ones may need 40.
 - **No ads or logos** on buildings. Names belong in the facts. The one exception is a place where the signs themselves are the landmark, such as the Las Vegas Strip: its real names may be drawn there in ordinary fonts, never with a logo.
 - **Fast.** A city should open on a phone and move smoothly.

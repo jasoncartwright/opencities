@@ -448,6 +448,7 @@
   "privacy.services": "Layanan yang kami pakai",
   "privacy.services.host": "Situs ini di-host oleh Vercel, yang memproses detail permintaan dasar, seperti alamat IP-mu, untuk menampilkan halaman dan menjaganya tetap aman. Cloudflare mengirimkan berkas peta dan memproses detail yang sama.",
   "privacy.services.exa": "Saat kamu membuka bangunan atau tempat di taman, server kami dapat mengirim nama dan alamatnya ke <a>Exa</a>, layanan pencarian, untuk menemukan fakta tentangnya. Tidak ada informasi tentangmu yang dikirim.",
+  "privacy.services.apps": "Jika kamu menghubungkan aplikasi seperti Claude, ChatGPT, atau Codex ke OpenCities, aplikasi itu mengirim apa yang dicarinya ke server kami, misalnya nama kota atau bangunan. Kami hanya memakainya untuk menjawab dan tidak menyimpannya.",
   "privacy.github": "Jika kamu berkontribusi",
   "privacy.github.public": "Kontribusi dilakukan di GitHub. Nama penggunamu dan apa pun yang kamu kirim bersifat publik di sana.",
   "privacy.github.shown": "Nama pengguna dan foto GitHub-mu juga muncul di halaman kontributor dan di sertifikat yang dibuat untukmu.",
