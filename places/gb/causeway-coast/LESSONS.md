@@ -12,6 +12,7 @@ for s in causeway-ground causeway-shore the-organ giants-causeway dunluce-castle
 - The map of the area came from [Slice OSM](https://slice.openstreetmap.us), with the box 55.06, -6.82 to 55.38, -6.24.
 - `causeway-ground.mjs` always comes first. It gives the cliffs their finer ground, which `npm run new` throws away, and the other scripts stand their shapes on it.
 - `dark-hedges.mjs` also plants its crowns in `trees.bin`, which `npm run new` makes again.
+- A rebuild credits the coast's scan twice in `sources` in `place.json`, once for the ground and once for the models. Leave out the second one.
 - Photos are kept from one build to the next. Delete `far.webp` to get them again after a change in `builder/ground.mjs`.
 
 ## Heights

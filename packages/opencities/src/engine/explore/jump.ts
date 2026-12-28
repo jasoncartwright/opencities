@@ -1,3 +1,5 @@
+/** How fast people walk and run, in meters per second, outside and inside. */
+export const WALK = 16, RUN = 45;
 /** How high one jump goes, in meters: over the trees and onto low roofs. In a city a lower one is over sooner, and in nature there is more to see over. */
 export const HIGH = 25, CITY = 15;
 /** How many jumps in a row keep adding more. After that each one adds as much as the last, for as long as someone keeps going. */

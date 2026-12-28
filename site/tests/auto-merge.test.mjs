@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { joinMain, reasonFor, stopped, toThank } from "../scripts/auto-merge.mjs";
+import { joinMain, minutesLeft, reasonFor, stopped, toThank } from "../scripts/auto-merge.mjs";
 
 const file = (path, more) => ({ path, change: "ADDED", mode: "100644", text: "{}", ...more });
 const good = { draft: false, conflicts: false, labels: [], touched: undefined, review: "SUCCESS", checks: ["places", "tests", "build"].map((name) => ({ name, app: "github-actions", result: "SUCCESS" })), files: [file("places/pl/krakow/buildings/w1.json"), file("places/pl/krakow/SOURCES.md", { change: "MODIFIED", text: "Sources" })] };
@@ -54,7 +54,7 @@ test("people are thanked once, and not for what was taken back", () => {
   const list = [p(1), p(2), p(3, by("will", `Yours: ${link}3`)), p(4, by("github-actions", `Yours: ${link}4`)), p(5, by("ann", `Is it ${link}5?`)), p(6, { labels: { nodes: [{ name: "taken-back" }] } }), p(7, { author: null }), p(8, { author: { login: "william-wei-zhu" } })];
   assert.deepEqual(toThank(list).map((x) => x.number), [1, 2, 5]);
 });
-test("a merge holds both sides, never forces, and refuses another commit or a conflict", async () => {
+test("a batch goes in with one push, never forces, and leaves out another commit or a conflict", async () => {
   const at = mkdtempSync(join(tmpdir(), "auto-merge-test-")), far = join(at, "far.git"), here = join(at, "here");
   const git = (cwd, ...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.org", ...a], { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const save = (name, text) => { writeFileSync(join(here, name), text); git(here, "add", "."); git(here, "commit", "-qm", name); return git(here, "rev-parse", "HEAD"); };
@@ -64,12 +64,21 @@ test("a merge holds both sides, never forces, and refuses another commit or a co
     const pull = save("b", "2"); git(here, "push", "-q", "origin", `${pull}:refs/pull/1/head`);
     git(here, "checkout", "-q", "-B", "main", first); const clash = save("a", "3"); git(here, "push", "-q", "origin", `${clash}:refs/pull/2/head`);
     git(here, "checkout", "-q", "-B", "main", first); const newer = save("a", "4"); git(here, "push", "-q", "origin", "main");
-    await assert.rejects(joinMain(here, 1, first, "x"), /just changed/);
-    await assert.rejects(joinMain(here, 2, clash, "x"), /CONFLICT/);
+    git(here, "checkout", "-q", "-B", "main", first); const third = save("c", "5"); git(here, "push", "-q", "origin", `${third}:refs/pull/3/head`);
+    assert.equal(await minutesLeft(here), 0);
+    const none = await joinMain(here, [{ number: 1, sha: first, title: "x" }, { number: 2, sha: clash, title: "x" }]);
+    assert.deepEqual([none.merged.size, none.out.get(1), none.out.get(2)], [0, "it has just changed", "it doesn't join main cleanly"]);
     assert.equal(git(far, "rev-parse", "main"), newer);
-    const made = await joinMain(here, 1, pull, "Add b");
-    assert.equal(git(far, "rev-parse", "main"), made);
-    assert.equal(git(far, "log", "-1", "--format=%P|%s", "main"), `${newer} ${pull}|Merge pull request #1: Add b`);
-    assert.equal(git(far, "show", "main:a") + git(far, "show", "main:b"), "42");
+    writeFileSync(join(far, "hooks/post-receive"), "#!/bin/sh\necho push >> pushes\n", { mode: 0o755 });
+    const { merged, out } = await joinMain(here, [{ number: 1, sha: pull, title: "Add b" }, { number: 2, sha: clash, title: "x" }, { number: 3, sha: third, title: "Add c" }]);
+    assert.deepEqual([[...merged.keys()], [...out.keys()]], [[1, 3], [2]]);
+    assert.equal(git(far, "rev-parse", "main"), merged.get(3));
+    assert.equal(git(far, "log", "-1", "--format=%P|%s", "main"), `${merged.get(1)} ${third}|Merge pull request #3: Add c`);
+    assert.equal(git(far, "log", "-1", "--format=%P|%s", merged.get(1)), `${newer} ${pull}|Merge pull request #1: Add b`);
+    assert.equal(["a", "b", "c"].map((f) => git(far, "show", `main:${f}`)).join(""), "425");
+    assert.equal(readFileSync(join(far, "pushes"), "utf8"), "push\n");
+    const soon = await minutesLeft(here);
+    assert.ok(soon >= 59 && soon <= 60);
+    assert.equal(await minutesLeft(here, Date.now() + 61 * 60_000), 0);
   } finally { rmSync(at, { recursive: true, force: true }); }
 });

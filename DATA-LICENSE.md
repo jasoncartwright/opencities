@@ -13,7 +13,7 @@ This summary is not the license. Please read the full text.
 
 ## Street name signs
 
-The names and crossings in `signs.json` come from OpenStreetMap under the ODbL. The viewer draws them with [sheetmetalsigns](packages/opencities/src/engine/explore/signs/LICENSE) (MIT, © 2026 andyszy). Its fonts are Gothic A1, Libre Baskerville, Overpass and Tinos, all under the SIL Open Font License 1.1. The [font list](packages/opencities/src/engine/explore/signs/FONTS.md) links to their sources and license texts and describes the subsets.
+The names, crossings and station entrances in `signs.json` come from OpenStreetMap under the ODbL. The viewer draws them with [sheetmetalsigns](packages/opencities/src/engine/explore/signs/LICENSE) (MIT, © 2026 andyszy). Its fonts are Barlow, Barlow Condensed, Daikonic Transit Sans, DINish, Gothic A1, Libre Baskerville, MetroSong TC, Overpass and Tinos, all under the SIL Open Font License 1.1. The [font list](packages/opencities/src/engine/explore/signs/FONTS.md) links to their sources and license texts and describes the subsets.
 
 The plain sign, the low signs on two legs and the 110 m viewing distance are adapted from [Jetpack City](https://github.com/dannomayernotabot/jetpack-city) (MIT, © 2026 dannomayernotabot). See [JETPACK-CITY-LICENSE](packages/opencities/src/engine/explore/signs/JETPACK-CITY-LICENSE). No colors were taken from its table by country, which gives no sources.
 
@@ -227,7 +227,7 @@ The globe on the site uses NASA's Blue Marble picture, which is public domain.
 
 The following adaptations are under the MIT License:
 
-- [Jetpack City](https://github.com/dannomayernotabot/jetpack-city/tree/b0eb1f9/src/scene): air, clouds, dome, light settings and drawing across frames. Copyright (c) 2026 dannomayernotabot
+- [Jetpack City](https://github.com/dannomayernotabot/jetpack-city/tree/b0eb1f9/src/scene): air, clouds, dome, haze, reflections in glass, light settings and drawing across frames. Copyright (c) 2026 dannomayernotabot
 - [Cloud Lab](https://github.com/lovisdotio/cloud-lab/blob/ca81df1/engine/library.mjs): lighting values from alpine, dawn, gold, ember and moon. Copyright (c) 2026 Lovis Odin
 - [Holo](https://github.com/andyszy/holo/tree/e1632d7/src/world): only the sky-light blend, sky rotation and Milky Way code, released under MIT for this contribution. Copyright (c) 2026 andyszy
 - [Jetpack City](https://github.com/dannomayernotabot/jetpack-city/blob/a9c50f4/src/scene/film/lens.ts): the sun's flare in the lens. Copyright (c) 2026 dannomayernotabot

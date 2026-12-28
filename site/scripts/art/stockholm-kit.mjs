@@ -46,9 +46,10 @@ export async function farShape(s, most = 700) {
   return out;
 }
 
-/** Swaps the light shape of a saved model for a plain one of about `most` triangles. */
-export async function saveFar(id, data, most) {
-  const { soup } = await readGlb(data), light = await lightShape(await farShape(soup, most)), model = { ...read(`models/${id}.json`), ...light };
+/** Swaps the light shape of a saved model for a plain one of about `most` triangles. `extra` is a shape seen only from far away, for thin things that `farShape` drops. */
+export async function saveFar(id, data, most, extra) {
+  const { soup } = await readGlb(data), plain = await farShape(soup, most); if (extra?.sets.size) { const own = (await readGlb(glb(extra))).soup; for (const key of Object.keys(plain)) for (const v of own[key]) plain[key].push(v); }
+  const light = await lightShape(plain), model = { ...read(`models/${id}.json`), ...light };
   saveModel(folder, model); writeFileSync(`${folder}scene.json`, JSON.stringify(addToScene(read("scene.json"), model, read("place.json").center)));
   console.log(`${id}: ${light.faces.reduce((n, f) => n + (f.length - 2) / 3, 0)} triangles from far away.`);
 }
@@ -126,11 +127,11 @@ export function kit({ o: O, u: U, trim: TRIM, pane: PANE, bars: BARS, into }) {
     };
     return f;
   }
-  /** Saves the shape as a model and puts it on the map, with a light shape of about `far` triangles. With FAR=1 in front of the command, only the light shape is drawn again. */
-  const save = async ({ far, ...o }) => {
+  /** Saves the shape as a model and puts it on the map, with a light shape of about `far` triangles. `afar` is seen only from there. With FAR=1 in front of the command, only the light shape is drawn again. */
+  const save = async ({ far, afar, ...o }) => {
     const out = mkdtempSync(join(tmpdir(), "stockholm-")), file = join(out, "model.glb"), data = glb(s);
     try { if (!process.env.FAR) { writeFileSync(file, data); await addLandmark(folder, file, { at: latLon(0, 0), by: "jgerell", license: "ODbL-1.0", ...o }, console.log); } } finally { rmSync(out, { recursive: true }); }
-    await saveFar(o.id, data, far);
+    await saveFar(o.id, data, far, afar);
   };
   return { s, o: O, P, land, latLon, local, front, save };
 }

@@ -82,8 +82,7 @@
   "qualifies": "Islamabad has about 1,009,832 people.",
   "osm": "node/316440978",
   "wikidata": "Q1362",
-  "style": "chengdu",
-  "private": ["w1273603293"],
+  "style": "islamabad",
   "maintainers": [
     "MoNav26"
   ],
@@ -96,26 +95,13 @@
     "guessed": 9703,
     "sections": 66,
     "bridges": 323,
-    "trees": 50691,
-    "mappedTrees": 11
+    "trees": 60011,
+    "mappedTrees": 11,
+    "canopy": 573003
   },
   "relief": 400,
-  "built": "2026-12-27",
+  "built": "2026-12-28",
   "added": "2026-12-27",
-  "sources": [
-    {
-      "name": "OpenStreetMap contributors",
-      "license": "ODbL-1.0",
-      "url": "https://www.openstreetmap.org/copyright",
-      "used": "Buildings, streets, water, parks"
-    },
-    {
-      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
-      "license": "Various open licenses",
-      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
-      "used": "Ground heights"
-    }
-  ],
   "view": {
     "at": [
       33.7297,
@@ -134,10 +120,99 @@
     "rise": -0.05
   },
   "landmarks": [
-    {"id":"r12715128","name":"Faisal Mosque","wikidata":"Q500983","names":{"zh":"费萨尔清真寺","es":"Mezquita Faisal","fr":"Mosquée Faisal","ja":"ファイサル・モスク","de":"Faisal-Moschee","pt":"Mesquita Faisal","it":"Moschea Faysal","ko":"파이잘 모스크","hi":"फ़ैसल मस्जिद","pl":"Meczet Króla Fajsala","ru":"Мечеть Фейсал","he":"מסגד המלך פייסל","ar":"مسجد الملك فيصل","id":"Masjid Faisal Islamabad","tr":"Faysal Camii","vi":"Nhà thờ Hồi giáo Shah Faisal","ne":"फैसल मस्जिद","th":"มัสยิดฟัยศ็อล"}},
-    {"id":"w472380420","name":"The Centaurus","also":["w472383522","w472383521","w472380415"],"wikidata":"Q1768749","names":{"zh":"半人馬座酒店","fr":"The Centaurus","de":"The Centaurus","ko":"센타우루스 이슬라마바드","ru":"The Centaurus"}},
-    {"id":"w23520214","name":"Saudi Pak Tower","wikidata":"Q7427078","names":{"ru":"Saudi-Pak Tower"}},
-    {"id":"w23511096","name":"Parliament House","wikidata":"Q124465787","names":{"fr":"Bâtiment du Parlement du Pakistan"}},
-    {"id":"w472047473","name":"Pakistan Monument Museum","wikidata":"Q86452047","names":{}}
+    {
+      "id": "r12715128",
+      "name": "Faisal Mosque",
+      "wikidata": "Q500983",
+      "names": {
+        "zh": "费萨尔清真寺",
+        "es": "Mezquita Faisal",
+        "fr": "Mosquée Faisal",
+        "ja": "ファイサル・モスク",
+        "de": "Faisal-Moschee",
+        "pt": "Mesquita Faisal",
+        "it": "Moschea Faysal",
+        "ko": "파이잘 모스크",
+        "hi": "फ़ैसल मस्जिद",
+        "pl": "Meczet Króla Fajsala",
+        "ru": "Мечеть Фейсал",
+        "he": "מסגד המלך פייסל",
+        "ar": "مسجد الملك فيصل",
+        "id": "Masjid Faisal Islamabad",
+        "tr": "Faysal Camii",
+        "vi": "Nhà thờ Hồi giáo Shah Faisal",
+        "ne": "फैसल मस्जिद",
+        "th": "มัสยิดฟัยศ็อล"
+      }
+    },
+    {
+      "id": "w472380420",
+      "name": "The Centaurus",
+      "also": [
+        "w472383522",
+        "w472383521",
+        "w472380415"
+      ],
+      "wikidata": "Q1768749",
+      "names": {
+        "zh": "半人馬座酒店",
+        "fr": "The Centaurus",
+        "de": "The Centaurus",
+        "ko": "센타우루스 이슬라마바드",
+        "ru": "The Centaurus"
+      }
+    },
+    {
+      "id": "w23520214",
+      "name": "Saudi Pak Tower",
+      "wikidata": "Q7427078",
+      "names": {
+        "ru": "Saudi-Pak Tower"
+      }
+    },
+    {
+      "id": "w23511096",
+      "name": "Parliament House",
+      "wikidata": "Q124465787",
+      "names": {
+        "fr": "Bâtiment du Parlement du Pakistan"
+      }
+    },
+    {
+      "id": "w472047473",
+      "name": "Pakistan Monument Museum",
+      "wikidata": "Q86452047",
+      "names": {}
+    }
+  ],
+  "private": [
+    "w1273603293",
+    "w210059240"
+  ],
+  "sources": [
+    {
+      "name": "OpenStreetMap contributors",
+      "license": "ODbL-1.0",
+      "url": "https://www.openstreetmap.org/copyright",
+      "used": "Buildings, streets, water, parks"
+    },
+    {
+      "name": "Terrain Tiles (Mapzen, hosted by AWS)",
+      "license": "Various open licenses",
+      "url": "https://github.com/tilezen/joerd/blob/master/docs/attribution.md",
+      "used": "Ground heights"
+    },
+    {
+      "name": "Contains modified Copernicus Sentinel data 2026; ESA WorldCover project 2021, contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+      "license": "CC BY 4.0",
+      "url": "https://esa-worldcover.org/en/data-access",
+      "used": "Where the ground is green and trees stand, and where there is farmland"
+    },
+    {
+      "name": "MoNav26",
+      "license": "MIT",
+      "url": "https://en.wikipedia.org/wiki/Pakistan_Monument",
+      "used": "Shape of Pakistan Monument Museum"
+    }
   ]
 }

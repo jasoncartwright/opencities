@@ -460,10 +460,10 @@
 "w33084809":{"name":"Svea torn","height":50,"wikidata":"Q5411691"},
 "w33100785":{"name":"Galärskjulen","height":4,"year":"1757","use":"theatre"},
 "w33114267":{"name":"Skånska gruvan","year":"1897","wikidata":"Q1841978"},
-"w33114307":{"name":"Biological Museum","height":10.8,"year":"1893","use":"museum","wikidata":"Q864536"},
+"w33114307":{"name":"Biological Museum","year":"1893","use":"museum","wikidata":"Q864536"},
 "w33114313":{"name":"Jägarhyddan","wikidata":"Q10541630"},
 "w33114675":{"name":"Hasselbacken","height":10.8,"year":"1853"},
-"w33114705":{"name":"Liljevalch's Art Gallery","height":17.6,"year":"1916","use":"gallery","website":"https://www.liljevalchs.se","wikidata":"Q1640397"},
+"w33114705":{"name":"Liljevalchs konsthall","year":"1916","use":"gallery","website":"https://www.liljevalchs.se","wikidata":"Q1640397"},
 "w33116272":{"name":"Djurgårdskyrkan","height":4,"year":"1828","use":"church","wikidata":"Q10474952"},
 "w33117010":{"name":"Kungliga Motorbåt Klubben","height":4.5},
 "w33265295":{"name":"Sparres trähus","height":7.4,"year":"1780s","use":"detached"},
@@ -970,7 +970,7 @@
 "w48977465":{"name":"AniCura Regiondjursjukhuset Bagarmossen","use":"veterinary"},
 "w48995353":{"name":"S:t Martins Stall"},
 "w49200998":{"height":10.8,"year":"1945","use":"apartments"},
-"w49744847":{"name":"Kastellet","height":3,"year":"1848","wikidata":"Q4176816"},
+"w49744847":{"name":"Kastellet","year":"1848","wikidata":"Q4176816"},
 "w49767127":{"name":"Lidingö Vikings","use":"sport"},
 "w50091283":{"name":"Uppenbarelsekyrkan","year":"1961","use":"church","website":"https://www.svenskakyrkan.se/hagersten","wikidata":"Q10709876"},
 "w50130798":{"name":"Villa Alnäs","height":7.4,"year":"1905","use":"residential","wikidata":"Q10715431"},
@@ -1550,7 +1550,7 @@
 "w145662479":{"name":"Kavaljersflygeln","height":4,"use":"house","wikidata":"Q60970650"},
 "w145662482":{"name":"Rosendal Gårdsbutik"},
 "w145662483":{"height":4,"wikidata":"Q60970561"},
-"w145662484":{"name":"Rosendal Palace","height":7.4,"year":"1826","use":"palace","website":"https://www.kungligaslotten.se/vara-besoksmal/rosendals-slott.html","wikidata":"Q59482"},
+"w145662484":{"name":"Rosendal Palace","year":"1826","use":"palace","website":"https://www.kungligaslotten.se/vara-besoksmal/rosendals-slott.html","wikidata":"Q59482"},
 "w147160734":{"name":"Råsunda centralskola","height":17.6,"use":"school","website":"https://www.solna.se/skolor/rasunda-centralskola/","wikidata":"Q89195421"},
 "w147638126":{"name":"Tegelhuset","height":8.5,"use":"retail","wikidata":"Q19978856"},
 "w148586126":{"name":"Västerledskyrkan","year":"1932","use":"church","website":"https://www.svenskakyrkan.se/vasterled/om-vasterledskyrkan","wikidata":"Q10717969"},
@@ -2777,5 +2777,6 @@
 "r21155737":{"name":"Simbahuset","height":7.4,"use":"retail"},
 "r21288970":{"name":"Schering Rosenhanes palats","height":27,"year":"1656","architect":"Nicodemus Tessin","use":"palace","wikidata":"Q3424988"},
 "w16108143":{"name":"Royal Palace, guard wings"},
-"w1097711767":{"name":"Stortorget 1"}
+"w1097711767":{"name":"Stortorget 1"},
+"w421206372":{"name":"Djurgården Bridge"}
 }

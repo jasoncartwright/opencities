@@ -42,7 +42,7 @@ jobs:
       - run: npm test
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25 # Builds took 10 to 15 minutes on December 27, 2026, and grow with every place
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

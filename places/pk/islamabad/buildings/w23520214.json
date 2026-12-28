@@ -13,7 +13,7 @@
     "https://api.openstreetmap.org/api/0.6/way/23520214/full.json",
     "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Islamabad"
   ],
-  "notes": "Beige precast concrete shaft with recessed glass, blue ceramic trim band near the crown, and stepped rooftop mechanical penthouse estimated from photos to match the published 72 m height.",
+  "notes": "Beige precast concrete shaft with recessed glass, rhythmic horizontal sun-shading bands, blue ceramic trim frieze near the crown, and stepped rooftop mechanical penthouse estimated from photos to match the published 72 m height.",
   "sections": [
     {
       "outline": [
@@ -44,24 +44,24 @@
     {
       "outline": [
         [
-          33.7145253,
-          73.0635279
+          33.7145288,
+          73.0635271
         ],
         [
-          33.7146633,
-          73.0637727
+          33.7146653,
+          73.0637693
         ],
         [
-          33.7151807,
-          73.063389
+          33.7151771,
+          73.0633897
         ],
         [
-          33.7150376,
-          73.0631331
+          33.7150356,
+          73.0631367
         ]
       ],
       "base": 9,
-      "top": 61,
+      "top": 17.6,
       "roof": "flat",
       "wall": "#d8cbb4",
       "roofColor": "#b8aa96",
@@ -70,20 +70,254 @@
     {
       "outline": [
         [
-          33.7145182,
-          73.0635295
+          33.7145164,
+          73.0635299
         ],
         [
-          33.7146592,
-          73.0637796
+          33.7146582,
+          73.0637813
         ],
         [
-          33.7151878,
-          73.0633876
+          33.7151896,
+          73.0633872
         ],
         [
-          33.7150417,
-          73.0631261
+          33.7150427,
+          73.0631244
+        ]
+      ],
+      "base": 17.6,
+      "top": 19,
+      "roof": "flat",
+      "wall": "#e2d7c2",
+      "roofColor": "#c4b8a2",
+      "windows": "none"
+    },
+    {
+      "outline": [
+        [
+          33.7145288,
+          73.0635271
+        ],
+        [
+          33.7146653,
+          73.0637693
+        ],
+        [
+          33.7151771,
+          73.0633897
+        ],
+        [
+          33.7150356,
+          73.0631367
+        ]
+      ],
+      "base": 19,
+      "top": 27.6,
+      "roof": "flat",
+      "wall": "#d8cbb4",
+      "roofColor": "#b8aa96",
+      "windows": "separate"
+    },
+    {
+      "outline": [
+        [
+          33.7145164,
+          73.0635299
+        ],
+        [
+          33.7146582,
+          73.0637813
+        ],
+        [
+          33.7151896,
+          73.0633872
+        ],
+        [
+          33.7150427,
+          73.0631244
+        ]
+      ],
+      "base": 27.6,
+      "top": 29,
+      "roof": "flat",
+      "wall": "#e2d7c2",
+      "roofColor": "#c4b8a2",
+      "windows": "none"
+    },
+    {
+      "outline": [
+        [
+          33.7145288,
+          73.0635271
+        ],
+        [
+          33.7146653,
+          73.0637693
+        ],
+        [
+          33.7151771,
+          73.0633897
+        ],
+        [
+          33.7150356,
+          73.0631367
+        ]
+      ],
+      "base": 29,
+      "top": 37.6,
+      "roof": "flat",
+      "wall": "#d8cbb4",
+      "roofColor": "#b8aa96",
+      "windows": "separate"
+    },
+    {
+      "outline": [
+        [
+          33.7145164,
+          73.0635299
+        ],
+        [
+          33.7146582,
+          73.0637813
+        ],
+        [
+          33.7151896,
+          73.0633872
+        ],
+        [
+          33.7150427,
+          73.0631244
+        ]
+      ],
+      "base": 37.6,
+      "top": 39,
+      "roof": "flat",
+      "wall": "#e2d7c2",
+      "roofColor": "#c4b8a2",
+      "windows": "none"
+    },
+    {
+      "outline": [
+        [
+          33.7145288,
+          73.0635271
+        ],
+        [
+          33.7146653,
+          73.0637693
+        ],
+        [
+          33.7151771,
+          73.0633897
+        ],
+        [
+          33.7150356,
+          73.0631367
+        ]
+      ],
+      "base": 39,
+      "top": 47.6,
+      "roof": "flat",
+      "wall": "#d8cbb4",
+      "roofColor": "#b8aa96",
+      "windows": "separate"
+    },
+    {
+      "outline": [
+        [
+          33.7145164,
+          73.0635299
+        ],
+        [
+          33.7146582,
+          73.0637813
+        ],
+        [
+          33.7151896,
+          73.0633872
+        ],
+        [
+          33.7150427,
+          73.0631244
+        ]
+      ],
+      "base": 47.6,
+      "top": 49,
+      "roof": "flat",
+      "wall": "#e2d7c2",
+      "roofColor": "#c4b8a2",
+      "windows": "none"
+    },
+    {
+      "outline": [
+        [
+          33.7145288,
+          73.0635271
+        ],
+        [
+          33.7146653,
+          73.0637693
+        ],
+        [
+          33.7151771,
+          73.0633897
+        ],
+        [
+          33.7150356,
+          73.0631367
+        ]
+      ],
+      "base": 49,
+      "top": 57.6,
+      "roof": "flat",
+      "wall": "#d8cbb4",
+      "roofColor": "#b8aa96",
+      "windows": "separate"
+    },
+    {
+      "outline": [
+        [
+          33.7145164,
+          73.0635299
+        ],
+        [
+          33.7146582,
+          73.0637813
+        ],
+        [
+          33.7151896,
+          73.0633872
+        ],
+        [
+          33.7150427,
+          73.0631244
+        ]
+      ],
+      "base": 57.6,
+      "top": 59,
+      "roof": "flat",
+      "wall": "#e2d7c2",
+      "roofColor": "#c4b8a2",
+      "windows": "none"
+    },
+    {
+      "outline": [
+        [
+          33.7145146,
+          73.0635303
+        ],
+        [
+          33.7146571,
+          73.0637831
+        ],
+        [
+          33.7151914,
+          73.0633868
+        ],
+        [
+          33.7150437,
+          73.0631226
         ]
       ],
       "base": 61,
@@ -122,20 +356,20 @@
     {
       "outline": [
         [
-          33.7146104,
-          73.0635091
+          33.7146033,
+          73.0635107
         ],
         [
-          33.7147124,
-          73.06369
+          33.7147083,
+          73.0636969
         ],
         [
-          33.7150949,
-          73.0634064
+          33.715102,
+          73.063405
         ],
         [
-          33.7149891,
-          73.0632173
+          33.7149932,
+          73.0632103
         ]
       ],
       "base": 68,

@@ -1,0 +1,15 @@
+{
+  "about": "The Causeway Coast, whose photo is sharp along the shore and from a satellite inland, so little of it shows by the roads: white, cream and pastel render, some red brick and black basalt, under dark slate and gray concrete tiles, below green pasture and black basalt cliffs.",
+  "walls": ["#ece8dd", "#e4dccb", "#d9cdb4", "#f0eeea", "#a8604c", "#c9cfd0", "#e6d9c9", "#8a857d"],
+  "roofs": ["#6f7274", "#8a8a87", "#5b5f63"],
+  "ground": "#7f8f5a",
+  "road": "#5e5f61",
+  "green": "#5c8040",
+  "tiles": ["#53585c", "#626567", "#4b5055", "#6c6863", "#7d5a4c"],
+  "wild": "#6f7a48",
+  "country": true,
+  "rock": "#4b433c",
+  "clear": 34000,
+  "photo": 0.75,
+  "glass": 0.2
+}

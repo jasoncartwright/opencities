@@ -92,7 +92,7 @@
   "qualifies": "A maintainer has been asked in https://github.com/william-wei-zhu/opencities/issues/639. It holds three towns of more than 5,000 people, Coleraine, Portstewart and Portrush, and most of its coast is a protected Area of Outstanding Natural Beauty.",
   "osm": "relation/1430482",
   "wikidata": "Q106187",
-  "style": "causeway",
+  "style": "causeway-coast",
   "maintainers": [
     "jasoncartwright"
   ],

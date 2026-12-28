@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { type Listed, REPO } from "./brand";
 import { withoutCountry } from "./countries.ts";
 import { github } from "./github.ts";
-import { isGood, type Pull, readMerged, SAVED } from "./merged.ts";
+import { filesOf, isGood, keep, listToSave, type Pull, SAVED } from "./merged.ts";
 import { pathOf } from "./language.ts";
 import { allPlaces } from "./places";
 import { type Changed, ownOf, plain, tell, type Works } from "./pull";
@@ -18,31 +18,27 @@ export type Certificate = { user: string; /** Its address after /contributors/ a
 
 const FOUNDER = REPO.split("/")[3], USER = /^[a-z\d][a-z\d-]{0,38}$/i;
 
-/** The list saved when the site was built. Null in a copy that never saved one. */
-const saved = async () => { try { const list: unknown = await published(SAVED); return isGood(list) ? list : null; } catch { return null; } };
-/** Every merged pull request. A build uses the saved list, so its pages don't each ask GitHub. Later, failing keeps the last good page. */
+/** Every merged pull request, as saved when the site was built, so no page needs GitHub for them. Each merge makes a new version of the site. A copy that never saved the list asks the live site. */
 async function merged(): Promise<Pull[]> {
-  const building = process.env.NEXT_PHASE === "phase-production-build", list = building ? await saved() : null;
-  if (list) return list;
-  try { return await readMerged({ next: { revalidate: 3600 } }); } catch (e) {
-    if (!building) throw e;
-    console.warn("Contributors page built without pull requests:", e);
-    return [];
-  }
+  try { const list: unknown = await published(SAVED); if (isGood(list)) return list; } catch { /* Not saved yet. */ }
+  return (await listToSave({ own: false, say: () => {} })) ?? [];
 }
 
-/** The files a merged pull request changed. They never change again, so the answer is kept for good. */
-async function changed(number: number): Promise<Changed[]> {
-  const all: Changed[] = [];
+/** A pull request that merged after this version of the site was built. Null when there is no such merged one. It fails when GitHub refuses. */
+async function newer(number: number): Promise<Pull | null> {
+  const init = { next: { revalidate: 60 } };
+  const pull = await github<Omit<Pull, "files">>(`pulls/${number}`, init).catch((e: Error) => { if (/ 404$/.test(e.message)) return null; throw e; });
+  if (!pull?.merged_at || pull.user?.type !== "User") return null;
+  const files: Changed[] = [];
   for (let page = 1; page <= 30; page++) {
-    const some = await github<Changed[]>(`pulls/${number}/files?per_page=100&page=${page}`, { cache: "force-cache" });
-    all.push(...some.map(({ filename, status }) => ({ filename, status })));
+    const some = await github<Changed[]>(`pulls/${number}/files?per_page=100&page=${page}`, init);
+    files.push(...some);
     if (some.length < 100) break;
   }
-  return all;
+  return { number, title: pull.title, merged_at: pull.merged_at, user: { login: pull.user.login, type: "User" }, files: keep(files) };
 }
-/** The places a pull request added. When GitHub doesn't answer, none, and the general certificate shows too. */
-const addedBy = (number: number) => changed(number).then((l) => l.flatMap((f) => (f.status === "added" && f.filename.match(/^places\/([^/]+\/[^/]+)\/place\.json$/)?.[1]) || []), () => [] as string[]);
+/** The places a pull request added. */
+const addedBy = (pull: Pull) => filesOf(pull.files).flatMap((f) => (f.status === "added" && f.filename.match(/^places\/([^/]+\/[^/]+)\/place\.json$/)?.[1]) || []);
 const published = (f: string) => readFile(join(/*turbopackIgnore: true*/ process.cwd(), "public/places", f), "utf8").then((t) => JSON.parse(t));
 
 const count = (n: number | undefined, one: string, many: string) => (n ? [`${n} ${n === 1 ? one : many}`] : []);
@@ -84,22 +80,24 @@ export async function contributors(known?: Pull[]): Promise<Contributor[]> {
 export async function generalOf(c: Contributor) {
   if (c.founder || !c.pulls.length) return c.certificates;
   if (!c.places.some((p) => p.did.added)) return [];
-  const own = new Set((await Promise.all(c.pulls.map((p) => addedBy(p.number)))).flat());
+  const numbers = new Set(c.pulls.map((p) => p.number)), own = new Set((await merged()).filter((p) => numbers.has(p.number)).flatMap(addedBy));
   return c.certificates.filter((w) => w.place && !own.has(w.place.id));
 }
 
-/** The certificate at an address such as `gdilla`, `gdilla/3` (a pull request) or `gdilla/vancouver`. */
-export async function findCertificate(path: string): Promise<Certificate | undefined> {
-  // Nearly all are in the saved list, so they work when GitHub refuses. Only GitHub can say that one doesn't exist.
-  const list = await saved();
-  return (list && (await certificateIn(await contributors(list), path))) ?? certificateIn(await contributors(), path);
+/** The certificate at an address such as `gdilla`, `gdilla/3` (a pull request) or `gdilla/vancouver`. It is "soon" for a pull request that this version of the site doesn't know while GitHub refuses to say more. */
+export async function findCertificate(path: string): Promise<Certificate | "soon" | undefined> {
+  const list = await merged(), number = Number(path.match(/^[^/]+\/(\d{1,7})$/)?.[1]);
+  if (!number || list.some((p) => p.number === number)) return certificateIn(list, path);
+  let pull: Pull | null;
+  try { pull = await newer(number); } catch (e) { console.warn(`Certificate ${number} has to wait:`, (e as Error).message); return "soon"; }
+  return pull ? certificateIn([pull, ...list], path) : undefined;
 }
-async function certificateIn(people: Contributor[], path: string): Promise<Certificate | undefined> {
-  const [user, ...place] = path.toLowerCase().split("/"), person = people.find((c) => c.user.toLowerCase() === user), all = person?.certificates;
+async function certificateIn(list: Pull[], path: string): Promise<Certificate | undefined> {
+  const people = await contributors(list), [user, ...place] = path.toLowerCase().split("/"), person = people.find((c) => c.user.toLowerCase() === user), all = person?.certificates;
   if (person && place.length === 1 && /^\d+$/.test(place[0])) {
-    const pull = person.pulls.find((p) => String(p.number) === place[0]);
-    if (!pull) return undefined;
-    const [files, works, places] = await Promise.all([changed(pull.number), published("works.json") as Promise<Works>, allPlaces()]), { place: id, ...words } = tell(person.user, pull.title, ownOf(person.user, files, people), works, places), main = places.find((p) => p.id === id) ?? null;
+    const pull = person.pulls.find((p) => String(p.number) === place[0]), saved = list.find((p) => String(p.number) === place[0]);
+    if (!pull || !saved) return undefined;
+    const files = filesOf(saved.files), [works, places] = await Promise.all([published("works.json") as Promise<Works>, allPlaces()]), { place: id, ...words } = tell(person.user, pull.title, ownOf(person.user, files, people), works, places), main = places.find((p) => p.id === id) ?? null;
     return { user: person.user, path: `${person.user}/${pull.number}`, name: main?.name ?? "OpenCities", ...words, link: main ? pathOf(main.id) : "/", place: main, picture: main?.picture ? main.id : null };
   }
   return place.length ? all?.find((w) => w.link === `/${place.join("/")}`) : all?.[0];

@@ -71,8 +71,8 @@ export function chicago(sign) {
 export function newOrleans(sign) {
     const { name } = abbreviate('new-orleans', sign.name);
     const french = sign.name2 ?? frenchNames.get(name.toLowerCase())?.name;
-    const main = label(name, 'Tinos', 41, .93, .014);
-    const tab = label(french ?? '', 'Tinos', 15, .94);
+    const main = label(name, 'Tinos', 41, .014);
+    const tab = label(french ?? '', 'Tinos', 15);
     const w = Math.max(264, main.width + 58, tab.width + 152);
     const top = french ? 24 : 0;
     const d = drawing(w, 81, .25, top);
@@ -117,9 +117,9 @@ function scroll(d, y, right) {
 }
 export function waikiki(sign) {
     const { name, suffix } = abbreviate('waikiki', sign.name);
-    const main = label(name, 'Libre Baskerville', 32, .70, .018);
-    const end = label(suffix, 'Libre Baskerville', 13, .74);
-    const number = label(String(sign.block ?? ''), 'Libre Baskerville', 13, .85);
+    const main = label(name, 'Libre Baskerville', 32, .018);
+    const end = label(suffix, 'Libre Baskerville', 13);
+    const number = label(String(sign.block ?? ''), 'Libre Baskerville', 13);
     const pw = number.width + (sign.arrow ? 40 : 22);
     const w = Math.max(193, main.width + end.width + 49, pw + 20);
     const top = number.width ? 26 : 0, edge = '#e0ebe3';

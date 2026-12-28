@@ -1,6 +1,5 @@
 "use client";
 import { type FormEvent, useEffect, useId, useState } from "react";
-import { localeOf } from "@/lib/language";
 import { type City, lookUp, nameOf, WISHES } from "@/lib/world";
 import { useText } from "./text";
 
@@ -44,7 +43,7 @@ function Wish({ cities }: { cities: City[] }) {
     <form onSubmit={send} className={box}>
       {cities.length > 1 && (
         <select aria-label={city.name} value={city.id} onChange={(e) => setPicked(cities.find((c) => c.id === e.target.value) ?? null)} className="min-h-11 w-full rounded-lg border border-line bg-surface px-3 text-base">
-          {cities.map((c) => <option key={c.id} value={c.id}>{[c.name, c.region, c.country && new Intl.DisplayNames(localeOf(language), { type: "region" }).of(c.country)].filter((x, i, all) => x && all.indexOf(x) === i).join(", ")}</option>)}
+          {cities.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>
       )}
       <div className="flex gap-2">

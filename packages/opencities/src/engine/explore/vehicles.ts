@@ -49,7 +49,7 @@ const colors = /* glsl */ `
 
 const fragment = /* glsl */ `
   ${fog} ${colors}
-  uniform vec3 uSky, uMid; uniform float uHalf, uStorm; uniform vec4 uLamps;
+  uniform vec3 uSky; uniform float uHalf, uStorm; uniform vec4 uLamps;
   varying vec3 vColor, vOut, vRay, vAt; varying float vPart, vBrake, vDist, vOpen;
   void main() {
     vec3 n = normalize(vOut);
@@ -87,7 +87,7 @@ const fragment = /* glsl */ `
     // After dark a lamp also lights the glass and the paint around it.
     c += (front > 0.5 ? HEADLIGHT * 0.20 : TAILLIGHT * (0.10 + 0.14 * vBrake)) * uNight * exp(-dot(aside, aside) / 0.035) * end;
     c += mix(lit, glow * spot, smoothstep(42.0, 78.0, away));
-    gl_FragColor = vec4(haze(c, vDist), 1.0);
+    gl_FragColor = vec4(haze(c, vDist, cameraPosition + vRay), 1.0);
   }`;
 
 function shadowOf(light: Light, far: THREE.IUniform<number>, count: number) {

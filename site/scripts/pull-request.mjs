@@ -2,6 +2,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:net";
+import { totalmem } from "node:os";
 import { join } from "node:path";
 
 export const REPO = "william-wei-zhu/opencities";
@@ -14,7 +15,7 @@ export const run = (command, args, { cwd, env } = {}) => new Promise((done) => {
   p.stdout.on("data", (d) => { said += d; });
   for (const s of [p.stdout, p.stderr]) s.on("data", (d) => { out += d; });
   p.on("error", (e) => done({ ok: false, out: e.message, said: "" }));
-  p.on("close", (code) => done({ ok: code === 0, out: out.trim(), said: said.trim() }));
+  p.on("close", (code) => done({ ok: code === 0, code, out: out.trim(), said: said.trim() }));
 });
 /** The same, for a command that has to work. */
 export async function must(...a) { const r = await run(...a); if (!r.ok) throw new Error(`${a[0]} ${a[1].join(" ")}\n${r.out}`); return r.said; }
@@ -57,10 +58,21 @@ export function watch(ask, { minutes = 8, sleep = wait, now = Date.now, say = co
   return { deploy, checks };
 }
 
-/** Checks don't depend on each other, so they run at the same time. */
+/** How many checks a computer has room for: one for every 4 GB of memory, and never more than four. */
+export const roomFor = (memory) => Math.max(1, Math.min(4, Math.round(memory / 2 ** 30 / 4)));
+/** The memory this program may use. In a container that can be less than the computer has, and 0 or nothing means that there is no limit. */
+export const memoryFor = (total, limit) => (limit > 0 ? Math.min(total, limit) : total);
+/** Does `job` for everything in `list`, a few at a time. The answers keep the order of the list. */
+export async function pool(list, job, most = roomFor(memoryFor(totalmem(), process.constrainedMemory?.()))) {
+  const answers = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(most, list.length) }, async () => { while (next < list.length) { const i = next++; answers[i] = await job(list[i]); } }));
+  return answers;
+}
+/** Checks don't depend on each other, so several run at the same time. Not all of them, because a review of 26 places once started 54 and filled the memory. */
 export async function checks(cwd, places, env) {
   const list = [...places.map((p) => [`check ${p}`, ["run", "-s", "check", "--", `places/${p}`]]), ...places.map((p) => [`neighbors ${p}`, ["run", "-s", "neighbors", "--", p]]), ["tests", ["test"]], ["typecheck", ["run", "-s", "typecheck", "-w", "site"]]];
-  return Promise.all(list.map(async ([name, args]) => { const r = await run("npm", args, { cwd, env }); console.log(`${r.ok ? "✓" : "✗"} ${name}`); return { name, ...r }; }));
+  return pool(list, async ([name, args]) => { const r = await run("npm", args, { cwd, env }); console.log(`${r.ok ? "✓" : "✗"} ${name}`); return { name, ...r }; });
 }
 
 const free = () => new Promise((done, fail) => { const s = createServer().on("error", fail).listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => done(port)); }); });
@@ -92,7 +104,7 @@ export async function pictures(site, place, landmarks, out, { opening = true, ar
       const file = `${i}.jpg`;
       try {
         await page.goto(`${site}/${place.split("/").at(-1)}${l.id ? `?building=${encodeURIComponent(l.id)}` : ""}`);
-        await page.getByRole("status").first().waitFor({ state: "detached", timeout: 40_000 });
+        await page.getByRole("status").filter({ hasText: /\S/ }).first().waitFor({ state: "detached", timeout: 40_000 });
         await wait(4500);
         await page.screenshot({ path: join(out, file), type: "jpeg", quality: 80 });
         const more = [], press = async (key, times) => { for (let k = 0; k < times; k++) await page.getByLabel(/^3D map of/).press(`Shift+${key}`); };

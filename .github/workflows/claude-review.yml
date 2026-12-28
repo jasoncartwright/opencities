@@ -1,10 +1,12 @@
 name: Claude review
-# Every ten minutes, Claude reads the new versions of pull requests by the rules in .github/claude-review.md.
+# Every ten minutes and whenever main changes, Claude reads the new versions of pull requests by the rules in .github/claude-review.md.
 # It looks for them itself, because GitHub blocks jobs with secrets that a pull request starts (pull_request_target). Keep it that way.
 # This job can use a secret, so it must NEVER check out or run anything from a pull request. It runs only the code on main, and reads the change as text.
 on:
   schedule:
     - cron: "3,13,23,33,43,53 * * * *"
+  push: # GitHub often starts a schedule late or not at all, and main changes many times an hour
+    branches: [main]
   workflow_dispatch:
     inputs:
       number:

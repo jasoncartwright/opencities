@@ -4,7 +4,7 @@ import { OPEN, shapeIn, PALM, SPREADING, tallOf } from "../tree-shapes.mjs";
 import type { Roads } from "./roads.ts";
 
 /** An upright post: a trunk, a lamp, a traffic light, a postbox or a street sign. */
-export type Post = { x: number; z: number; r: number; tall: number };
+export type Post = { x: number; z: number; r: number; tall: number; to?: { x: number; z: number } };
 /** A hydrant, bin, bench or planter. Before it turns, its front faces -z. */
 export type Furnishing = { kind: "hydrant" | "bin" | "bench" | "planter"; x: number; y: number; z: number; turn: number; posts: Post[] };
 /** A car in traffic. `sin` and `cos` point where it goes. */
@@ -81,12 +81,20 @@ export function thingsOf(ground: Ground, roads: Roads) {
     push(p: Spot, radius: number, tall: number) {
       let touched = false;
       for (let i = Math.floor((p.x - 2) / CELL); i <= Math.floor((p.x + 2) / CELL); i++) for (let j = Math.floor((p.z - 2) / CELL); j <= Math.floor((p.z + 2) / CELL); j++) for (const from of [trees, posts, boxes, signs, furniture, hedges]) for (const t of from.get(square(i, j)) ?? []) {
-        const dx = p.x - t.x, dz = p.z - t.z, far = Math.hypot(dx, dz), room = radius + t.r;
+        let { x, z } = t;
+        // A railing spans the gap between its posts.
+        const ex = t.to ? t.to.x - x : 0, ez = t.to ? t.to.z - z : 0, long = Math.hypot(ex, ez);
+        if (long) {
+          const along = Math.max(0, Math.min(1, ((p.x - x) * ex + (p.z - z) * ez) / long ** 2));
+          x += along * ex; z += along * ez;
+        }
+        const dx = p.x - x, dz = p.z - z, far = Math.hypot(dx, dz), room = radius + t.r;
         if (far >= room) continue;
         const base = ground(t.x, t.z);
         if (p.y > base + t.tall || p.y + tall < base || (from === trees && skip(t))) continue;
         const k = far > 1e-6 ? room / far : 0;
-        p.x = k ? t.x + dx * k : t.x + room; p.z = k ? t.z + dz * k : t.z;
+        p.x = k ? x + dx * k : x + (long ? -ez / long : 1) * room;
+        p.z = k ? z + dz * k : z + (long ? ex / long : 0) * room;
         touched = true;
       }
       for (const c of cars) {

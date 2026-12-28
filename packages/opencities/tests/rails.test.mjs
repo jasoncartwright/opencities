@@ -65,6 +65,30 @@ test("aerial lifts reject empty spans and invalid station flags", () => {
   }
 });
 
+test("close approach pylons keep the cable and cabin level through a station", async () => {
+  const data = small();
+  data.gondolas = [{ id: 1, points: [[-95, 0, 1], [-17, 0, 0], [-12, 0, 0], [0, 0, 1], [12, 0, 0], [95, 0, 1]] }];
+  const rails = await build(data);
+  const [, cables, cabins] = rails.group.children.find((child) => child.isGroup && child.children[1]?.isLineSegments).children;
+  const vertices = cables.geometry.attributes.position.array, original = vertices.slice();
+  let passes = 0;
+  for (let i = 0; i < vertices.length; i += 3) {
+    if (Math.abs(vertices[i]) <= 12) near(vertices[i + 1], 11);
+  }
+  for (let frame = 0; frame < 400; frame++) {
+    rails.clock(frame / 20);
+    const m = cabins.instanceMatrix.array;
+    for (let i = 0; i < cabins.count; i += 4) {
+      if (Math.abs(m[16 * i + 12]) > 8) continue;
+      passes++;
+      near(m[16 * i + 13], 11 - 0.75);
+    }
+  }
+  assert.ok(passes > 20);
+  assert.deepEqual(vertices, original);
+  rails.dispose();
+});
+
 test("a train slows down for its stop, waits there with its middle at the platform's, and leaves the map", () => {
   const { total, at } = timeline({ long: 1000, stops: [[300, 30]] }, 40, 20);
   near(at(0), 0); near(at(total), 1040);

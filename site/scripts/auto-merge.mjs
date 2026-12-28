@@ -1,4 +1,4 @@
-// Merges small changes to one place by itself, once GitHub's checks have passed, and thanks people right after. Nobody looks at them afterwards. `docs/reviewing.md` has the rules.
+// Merges small changes to one place by itself, once GitHub's checks have passed, and thanks people right after. All that are ready go in together, at most once an hour, because every push to main builds the site, and builds cost money. Nobody looks at them afterwards. `docs/reviewing.md` has the rules.
 //   node site/scripts/auto-merge.mjs          says what it would do with every open pull request
 //   node site/scripts/auto-merge.mjs --go     does it. Only the job in .github/workflows/auto-merge.yml runs this
 // It only reads the files of a pull request and never runs any of them.
@@ -12,8 +12,8 @@ import { must, REPO, run } from "./pull-request.mjs";
 import { thank, thanked } from "./thank.mjs";
 
 /** Files with plain data that only one place uses. A place's map, facts and detailed models aren't here: those need a person. */
-const SMALL = /^places\/([a-z]{2}\/[a-z0-9-]+)\/(?:(?:buildings|bridges|businesses)\/[a-z0-9-]+\.json|postboxes\.json|SOURCES\.md|LESSONS\.md)$/;
-const OWNER = REPO.split("/")[0], MOST = 40, BYTES = 2_000_000, CHECKS = ["places", "tests", "build"];
+export const SMALL = /^places\/([a-z]{2}\/[a-z0-9-]+)\/(?:(?:buildings|bridges|businesses)\/[a-z0-9-]+\.json|postboxes\.json|SOURCES\.md|LESSONS\.md)$/;
+const OWNER = REPO.split("/")[0], MOST = 40, EVERY = 60, BYTES = 2_000_000, CHECKS = ["places", "tests", "build"];
 const HOME = /\bprivate(ly owned)? (home|house|residence)\b|\bresidence of\b|\bhome of the [\w' -]+ family\b|\blives (here|in this)\b/i;
 
 /** Why a person has to look at this pull request first, or null when it can go in by itself. `files` have a path, change, mode and text. */
@@ -77,19 +77,35 @@ async function readFiles(pr) {
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
 
-/** Merges exactly the commit that was read, and pushes it. GitHub then closes the pull request as merged by itself. Never forces: when main moved meanwhile, it joins again. */
-export async function joinMain(cwd, number, sha, title) {
-  const git = (...a) => must("git", a, { cwd });
-  await git("fetch", "-q", "origin", `refs/pull/${number}/head`);
-  if (await git("rev-parse", "FETCH_HEAD") !== sha) throw new Error("it has just changed");
+/** Merges exactly the commits that were read, and pushes them all at once, so that they make one build. GitHub then closes the pull requests as merged by itself. Never forces: when main moved meanwhile, it joins them again. Gives the merge of each number, and the reason for each that stayed out. */
+export async function joinMain(cwd, pulls) {
+  const git = (...a) => must("git", a, { cwd }), out = new Map(), good = [];
+  for (const p of pulls) {
+    try {
+      await git("fetch", "-q", "origin", `refs/pull/${p.number}/head`);
+      if (await git("rev-parse", "FETCH_HEAD") === p.sha) good.push(p); else out.set(p.number, "it has just changed");
+    } catch (e) { out.set(p.number, e.message.split("\n").at(-1)); }
+  }
   for (let left = 2; ; left--) {
     await git("fetch", "-q", "origin", "main");
-    const main = await git("rev-parse", "FETCH_HEAD"), tree = (await git("merge-tree", "--write-tree", main, sha)).split("\n")[0];
-    const commit = await git("-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree", tree, "-p", main, "-p", sha, "-m", `Merge pull request #${number}: ${title}`);
-    const pushed = await run("git", ["push", "-q", "origin", `${commit}:refs/heads/main`], { cwd });
-    if (pushed.ok) return commit;
+    const main = await git("rev-parse", "FETCH_HEAD"), merged = new Map(), clash = new Map();
+    let tip = main;
+    for (const { number, sha, title } of good) {
+      const joined = await run("git", ["merge-tree", "--write-tree", tip, sha], { cwd });
+      if (!joined.ok) { clash.set(number, /CONFLICT/.test(joined.out) ? "it doesn't join main cleanly" : joined.out.split("\n").at(-1)); continue; }
+      tip = await git("-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit-tree", joined.said.split("\n")[0], "-p", tip, "-p", sha, "-m", `Merge pull request #${number}: ${title}`);
+      merged.set(number, tip);
+    }
+    const pushed = merged.size ? await run("git", ["push", "-q", "origin", `${tip}:refs/heads/main`], { cwd }) : { ok: true };
+    if (pushed.ok) return { merged, out: new Map([...out, ...clash]) };
     if (!left) throw new Error(pushed.out.split("\n")[0]);
   }
+}
+/** How many minutes the next batch still has to wait. The last one is the newest merge on main that this job made. */
+export async function minutesLeft(cwd, now = Date.now()) {
+  await must("git", ["fetch", "-q", "origin", "main"], { cwd });
+  const last = Number(await must("git", ["log", "-1", "--format=%ct", "--fixed-strings", "--author=github-actions[bot]", "--grep=Merge pull request #", "FETCH_HEAD"], { cwd }));
+  return Math.max(0, Math.ceil(EVERY - (now / 1000 - last) / 60));
 }
 
 /** Which merged ones nobody has thanked for yet, without those that were taken back and the owner's own. */
@@ -110,7 +126,9 @@ async function thankRest(go, now) {
 async function main(go, now) {
   const { merged } = await ask(`merged: pullRequests(first: 50, states: MERGED, labels: ["merged-by-itself"], orderBy: { field: CREATED_AT, direction: DESC }) { nodes { labels(first: 20) { nodes { name } } } }`);
   if (stopped(merged.nodes.map((p) => names(p.labels)))) return console.log("Stopped: two of the last ten were taken back. A person has to look at the rules first.");
-  const open = [];
+  const wait = await minutesLeft(process.cwd());
+  if (wait && go) return console.log(`The next batch goes in ${wait} minutes from now at the earliest.`);
+  const open = [], ready = [];
   for (let after = "null"; after;) {
     const { pullRequests: p } = await ask(`pullRequests(first: 50, after: ${after}, states: OPEN) { nodes { number files(first: 60) { totalCount nodes { path } } } pageInfo { hasNextPage endCursor } }`);
     open.push(...p.nodes);
@@ -130,13 +148,17 @@ async function main(go, now) {
     });
     if (why) { console.log(`- #${pr.number} waits for a person: ${why}`); continue; }
     if (!go) { console.log(`✓ #${pr.number} would go in by itself`); continue; }
-    // GitHub often doesn't know yet whether it joins main cleanly, because main changes all the time. Joining it here tells.
-    let merge;
-    try { merge = await joinMain(process.cwd(), pr.number, pr.headRefOid, pr.title); } catch (e) { if (/CONFLICT/.test(e.message)) { console.log(`- #${pr.number} waits for a person: it doesn't join main cleanly`); continue; } console.log(`✗ #${pr.number} not merged: ${e.message.split("\n").at(-1)}`); process.exitCode = 1; continue; }
-    console.log(`✓ #${pr.number} merged`);
-    await must("gh", ["pr", "edit", String(pr.number), "-R", REPO, "--add-label", "merged-by-itself"]);
-    now.add(pr.number);
-    if (login !== OWNER) await thankFor(pr.number, login, merge, pr.headRefOid);
+    ready.push({ number: pr.number, sha: pr.headRefOid, title: pr.title, login });
+  }
+  if (!ready.length) return;
+  // GitHub often doesn't know yet whether they join main cleanly, because main changes all the time. Joining them here tells.
+  const { merged: joined, out } = await joinMain(process.cwd(), ready);
+  for (const [number, why] of out) console.log(`- #${number} stays out of this batch: ${why}`);
+  for (const { number, sha, login } of ready.filter((p) => joined.has(p.number))) {
+    console.log(`✓ #${number} merged`);
+    now.add(number);
+    try { await must("gh", ["pr", "edit", String(number), "-R", REPO, "--add-label", "merged-by-itself"]); } catch (e) { console.log(`✗ #${number} has no label: ${e.message.split("\n").at(-1)}`); process.exitCode = 1; }
+    if (login !== OWNER) await thankFor(number, login, joined.get(number), sha);
   }
 }
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
