@@ -1,6 +1,7 @@
-import { nearPit, type Pit, pushIn } from "../pit.ts";
+import { nearPit, type Pit, pushIn, sunk } from "../pit.ts";
 import { FENCE_HEIGHT } from "../fence.mjs";
 import { tunnelAt, WALL_HALF, type Tunnel } from "../tunnel.ts";
+import type { Footing } from "../footing.ts";
 import type { Deck, DeckPaths, Ground } from "../hills.ts";
 import { inGate, type Solid } from "../pick.ts";
 
@@ -35,9 +36,11 @@ export function pavedOn(ground: Ground, floors: Deck[] = []): Ground {
   return (x, z) => Math.max(ground(x, z), bridge(x, 1e5, z));
 }
 
-/** What a person can stand on and bump into: the ground, buildings and raised roads. Sorted into squares, so only the nearest are ever looked at. */
-export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s: Solid, x: number, z: number) => number = (s) => s.high, tunnels: Tunnel[] = [], pits: Pit[] = [], paths?: DeckPaths) {
-  const sunken = nearPit(pits);
+/** What a person can stand on and bump into: the ground, buildings, raised roads and railways. Sorted into squares, so only the nearest are ever looked at. The railways come after the city, so `railway` answers null until they are there. */
+export function worldOf(solids: Solid[], earth: Ground, decks: Deck[], roof: (s: Solid, x: number, z: number) => number = (s) => s.high, tunnels: Tunnel[] = [], pits: Pit[] = [], paths?: DeckPaths, railway: () => Footing | null = () => null) {
+  /** The ground, with the banks and platforms of the railways on it. */
+  const ground: Ground = (x, z) => Math.max(earth(x, z), railway()?.ground(x, z) ?? -Infinity);
+  let sunken = nearPit(pits), walking = earth;
   const walls = new Map<string, Solid[]>(), roads = new Map<string, Piece[]>();
   const put = <T>(into: Map<string, T[]>, thing: T, x0: number, z0: number, x1: number, z1: number) => {
     for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(z0 / CELL); j <= Math.floor(z1 / CELL); j++) { const k = `${i},${j}`, l = into.get(k); if (l) l.push(thing); else into.set(k, [thing]); }
@@ -57,9 +60,9 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
   }
   const at = <T>(from: Map<string, T[]>, x: number, z: number): T[] => from.get(`${Math.floor(x / CELL)},${Math.floor(z / CELL)}`) ?? [];
 
-  /** The height of the raised road under someone's feet, if they are on one. */
+  /** The height of the raised road or railway bridge under someone's feet, if they are on one. */
   const bridge = (x: number, y: number, z: number) => {
-    let up = -Infinity;
+    let up = railway()?.deck(x, y, z) ?? -Infinity;
     for (const r of at(roads, x, z)) {
       const dx = r.bx - r.ax, dz = r.bz - r.az, t = Math.max(0, Math.min(1, ((x - r.ax) * dx + (z - r.az) * dz) / (dx * dx + dz * dz || 1)));
       // The round ends fill gaps on the outside of a bend. Over the next piece
@@ -85,6 +88,10 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
 
   return {
     ground, setSolids,
+    setStairs(stairs: Pit[]) {
+      walking = stairs.length ? sunk(earth, stairs) : earth;
+      sunken = nearPit([...pits, ...stairs]);
+    },
     /** The highest thing under someone's feet: the ground, a roof or a bridge. */
     floor(x: number, y: number, z: number) {
       const bore = tunnels.length ? tunnelAt(tunnels, x, y, z) : null;
@@ -94,7 +101,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
         // Some road decks leave a gap between the paving and the tunnel wall.
         if (bore.along >= 0 && bore.along <= bore.length) return bore.floor;
       }
-      let up = ground(x, z);
+      let up = Math.max(walking(x, z), railway()?.ground(x, z) ?? -Infinity);
       for (const s of at(walls, x, z)) {
         // Far below or above this roof.
         if (s.low > y + CLIMB || !inside(s, x, z)) continue;
@@ -111,7 +118,7 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
     },
     /** Moves a round body out of any wall it is in, so it slides along instead of stopping. */
     push(p: { x: number; y: number; z: number }, radius: number, tall: number) {
-      let touched = false;
+      let touched = railway()?.push(p) ?? false;
       for (let round = 0; round < 3; round++) {
         let moved = false, lastX = 0, lastZ = 0;
         for (const s of at(walls, p.x, p.z)) {
@@ -158,8 +165,8 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
         if (!moved) break;
       }
       // A tunnel that begins in a pit is a way through its wall.
-      const y = p.y, free: Ground = tunnels.length ? (x, z) => (tunnelAt(tunnels, x, y, z) ? -Infinity : ground(x, z)) : ground;
-      if (pits.length && sunken(p.x, p.z) && pushIn(free, p, radius, STEP)) touched = true;
+      const y = p.y, free: Ground = tunnels.length ? (x, z) => (tunnelAt(tunnels, x, y, z) ? -Infinity : walking(x, z)) : walking;
+      if (sunken(p.x, p.z) && pushIn(free, p, radius, STEP)) touched = true;
       const padding = radius + WALL_HALF;
       const bore = tunnels.length ? tunnelAt(tunnels, p.x, p.y, p.z, 0, padding) : null;
       if (!bore) return touched;
@@ -173,6 +180,12 @@ export function worldOf(solids: Solid[], ground: Ground, decks: Deck[], roof: (s
     near(x: number, z: number, r: number) {
       const found = new Set<Solid>();
       for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const s of walls.get(`${i},${j}`) ?? []) found.add(s);
+      return [...found];
+    },
+    /** The pieces of raised road within some meters of a spot, and a little more. */
+    decksBy(x: number, z: number, r: number) {
+      const found = new Set<Piece>();
+      for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (const p of roads.get(`${i},${j}`) ?? []) found.add(p);
       return [...found];
     },
     /** Everything standing near a line between two spots. */

@@ -1,16 +1,23 @@
 /*! sheetmetalsigns, MIT, (c) 2026 andyszy: https://github.com/william-wei-zhu/opencities/blob/main/packages/opencities/src/engine/explore/signs/LICENSE */
 import * as THREE from "three";
+import { cutPits } from "../hills.ts";
+import { EDGES, nearPit, type Pit, pitWalls } from "../pit.ts";
 import { type Solid } from "../pick.ts";
 import type { World } from "./collide.ts";
+import { lettering, nycRatio, pylon, type Station, surround, tubeRatio } from "./entrances.ts";
+import { transitFont } from "./signs/transit.js";
+import { free as disposeShape } from "./shapes.ts";
 import type { Roads } from "./roads.ts";
 import { signFragment, signVertex } from "./shops.ts";
 import { draw, fontsFor, measure, type Sign, type StyleId } from "./signs/index.js";
 import type { Post, thingsOf } from "./things.ts";
 
 type Corner = [lat: number, lon: number, a: number, bearingA: number, b: number, bearingB: number, generic?: 1];
-export type SignFile = { style: StyleId; green?: true; names: [name: string, name2?: string][]; corners: Corner[] };
-type Plate = { x: number; y: number; z: number; nx: number; nz: number; wide: number; tall: number; index: number; style: StyleId };
-type Mount = { plates: Plate[]; post: Post & { y: number; side: number } };
+type Site = Corner | Station;
+const isStation = (c: Site): c is Station => typeof c[2] === "string";
+export type SignFile = { style: StyleId; green?: true; names: [name: string, name2?: string][]; corners: Corner[]; stations?: Station[] };
+type Plate = { x: number; y: number; z: number; nx: number; nz: number; wide: number; tall: number; index: number; style: StyleId; station?: Station };
+type Mount = { plates: Plate[]; post?: Post & { y: number; side: number }; legs?: (Post & { y: number })[]; stairs?: boolean };
 type Paths = { net: Roads; walks: number };
 type Street = { index: number; style: StyleId; dx: number; dz: number; wide: number; tall: number };
 type Things = ReturnType<typeof thingsOf>;
@@ -55,9 +62,9 @@ function* sidewalks(roads: Roads, px: number, pz: number, a: Street, b: Street, 
 
 function standing(world: World, roads: Roads, px: number, pz: number, a: Street, b: Street, clear: Things["clear"], paths?: Paths, keep?: Mount): Mount[] {
   const found: Mount[] = [], tall = 2.9 + a.tall + b.tall + 0.1;
-  if (keep) found[keep.post.side] = keep;
+  if (keep?.post) found[keep.post.side] = keep;
   for (const { x, z, side } of sidewalks(roads, px, pz, a, b, paths)) {
-    if (found[side] || (keep && side !== 3 - keep.post.side) || !clear(x, z)) continue;
+    if (found[side] || (keep?.post && side !== 3 - keep.post.side) || !clear(x, z)) continue;
     const edge = roads.edge(x, z), path = paths?.net.edge(x, z) ?? Infinity, y = world.ground(x, z);
     if (edge < 0.5 || path < 0.3 || Math.min(edge, path) > 3.5 || world.bridge(x, Infinity, z) > y || world.push({ x, y, z }, 0.15, tall)) continue;
     const plates: Plate[] = [];
@@ -88,14 +95,53 @@ export function mountSigns(file: SignFile, corner: Corner, [x, z]: readonly [num
   return standing(world, roads, x, z, a, b, clear, paths, keep);
 }
 
+function entrance(station: Station, [x, z]: readonly [number, number], world: World, roads: Roads, clear: Things["clear"]): Mount[] {
+  const angle = station[4] * Math.PI / 180, nx = -Math.sin(angle), nz = Math.cos(angle);
+  // A mapped point can be anywhere across the stair mouth. Keep it inside
+  // the opening while fitting both rails on the sidewalk.
+  if (station[5] && roads.edge(x, z) >= 0) {
+    const offset = [0, -0.5, 0.5, -0.9, 0.9].find((d) =>
+      [-1, 1].every((s) => roads.edge(x + (d + s) * nz, z - (d + s) * nx) >= 0));
+    if (offset !== undefined) { x += offset * nz; z -= offset * nx; }
+  }
+  const y = world.ground(x, z);
+  const wide = station[2] === "nyc" ? 2 : Math.min(3.6, Math.max(2, station[3].length * 0.16));
+  const ratio = station[2] === "nyc" ? nycRatio : station[2] === "tube" ? tubeRatio :
+    station[6] === "market" ? 2.1 / 0.48 : station[2] === "skyline" ? wide / 0.45 : 1.98 / 0.47;
+  const tall = wide / ratio;
+  const plate = { x, z, y: y + 2.55, nx, nz, wide, tall, station, style: "generic" as const, index: 0 };
+  const open = (x: number, z: number) => roads.edge(x, z) >= 0 && clear(x, z) && !world.push({ x, y, z }, 0.12, 2.8);
+  const legs = [-1, 1].map((side) => ({ x: x + side * nz, y, z: z - side * nx, tall: plate.y - plate.tall / 2 - y, r: RADIUS }));
+  if (!legs.every((p) => open(p.x, p.z))) return [];
+  const stairs = !!station[5] && [plate, ...legs].every((p) => [0, 1, 2, 3].every((d) => {
+    const a = p.x - d * nx, b = p.z - d * nz;
+    return open(a, b) && Math.abs(world.ground(a, b) - y) < 0.12 + d * 0.12;
+  }));
+  return [{ plates: [plate], legs, stairs }];
+}
+
 /** Left to right as seen from this side. Turn the sheet over, not the lettering. */
 export function faceOf(s: Plate, side: number) {
   const nx = s.nx * side, nz = s.nz * side, x = s.x + nx * 0.008, z = s.z + nz * 0.008;
   return { ax: x - nz * s.wide / 2, az: z + nx * s.wide / 2, bx: x + nz * s.wide / 2, bz: z - nx * s.wide / 2, nx, nz };
 }
 
+type Surface = { terrain: THREE.ShaderMaterial; paving: THREE.ShaderMaterial[]; pits: Pit[] };
+
+function flight({ x, z, nx, nz }: Plate, world: World): Pit {
+  const at = (i: number, side: number): [number, number] => [x - nx * (i * 0.3) + nz * side, z - nz * (i * 0.3) - nx * side];
+  const edge = [at(0, -1), at(0, 1), at(10, 1), at(10, -1)];
+  const top = Math.min(...edge.slice(0, 2).map(([a, b]) => world.ground(a, b)));
+  const floor: Pit["floor"] = [];
+  for (let i = 0; i < 10; i++) {
+    const tread = [at(i, -1), at(i, 1), at(i + 1, 1), at(i + 1, -1)];
+    floor.push(tread.map(([a, b]) => [a, b, top - (i + 1) * 0.15]));
+  }
+  return { edge, floor };
+}
+
 /** One sheet of enamel and one mesh, including the galvanized posts. */
-export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, things: Things, file: SignFile, spot: (at: [number, number]) => readonly [number, number], uniforms: Record<string, THREE.IUniform>, small: boolean, base: string, paths?: Paths) {
+export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, things: Things, file: SignFile, spot: (at: [number, number]) => readonly [number, number], uniforms: Record<string, THREE.IUniform>, small: boolean, base: string, paths?: Paths, surface?: Surface) {
   const slots = small ? 32 : 64, rows = slots / COLS, quads = slots * 24;
   const sheet = new THREE.DataTexture(new Uint8Array(COLS * W * rows * H * 4), COLS * W, rows * H);
   Object.assign(sheet, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 8, needsUpdate: true });
@@ -110,26 +156,39 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
   scene.add(mesh);
 
   type Picture = { sign: Sign; plate: Plate; slot: number; loading: boolean; ready: boolean; painted: boolean };
-  const fonts = new Map<string, FontFace>(), pictures = new Map<number, Picture>();
-  // Each name can have local and plain lettering. Only pointed or slanted signs need a second picture.
-  const key = (p: Plate, side: number) => 4 * p.index + (p.style === "generic" ? 2 : 0) + Number(sided(p.style) && side < 0);
-  const prepare = async (picture: Picture) => {
-    await Promise.all(fontsFor(picture.plate.style, picture.sign).map(({ family, weight, file }) => {
+  type Key = number | string;
+  const fonts = new Map<string, FontFace>(), pictures = new Map<Key, Picture>();
+  const key = (p: Plate, side: number) => p.station ? `${p.station[2]}:${p.station[6] ?? ""}:${p.station[3]}` : 4 * p.index + (p.style === "generic" ? 2 : 0) + Number(sided(p.style) && side < 0);
+  const prepare = (picture: Picture) => {
+    const station = picture.plate.station;
+    const faces = station ? transitFont(station[2], station[3]).fonts : fontsFor(picture.plate.style, picture.sign);
+    const waiting = faces.map(({ family, weight, file }) => {
       let font = fonts.get(file);
       if (!font) {
         font = new FontFace(family, `url("${new URL(file, new URL(base, location.href))}")`, { weight: String(weight) });
         fonts.set(file, font);
         document.fonts.add(font);
       }
-      return font.load();
-    }));
-    picture.ready = true;
+      return font;
+    }).filter((font) => font.status !== "loaded");
+    if (!waiting.length) picture.ready = true;
+    else void Promise.all(waiting.map((font) => font.load())).then(() => { picture.ready = true; }).catch((e) => {
+      console.warn("Street sign font:", e);
+      if (station) picture.ready = true;
+    });
   };
   const paint = (renderer: THREE.WebGLRenderer, { sign, slot, plate }: Picture) => {
     const width = H * plate.wide / plate.tall;
     pen.setTransform(1, 0, 0, 1, 0, 0); pen.clearRect(0, 0, W, H);
-    pen.scale(W / width, 1);
-    draw(pen, plate.style, sign, { width, height: H });
+    if (plate.station) {
+      pen.save();
+      pen.scale(W / width, 1);
+      lettering(pen, plate.station, width, H);
+      pen.restore();
+    } else {
+      pen.scale(W / width, 1);
+      draw(pen, plate.style, sign, { width, height: H });
+    }
     page.needsUpdate = true;
     renderer.initTexture(sheet);
     renderer.copyTextureToTexture(page, sheet, null, new THREE.Vector2((slot % COLS) * W, Math.floor(slot / COLS) * H));
@@ -139,41 +198,126 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
     const k = count++, u = (slot % COLS) / COLS, v = Math.floor(slot / COLS) / rows, right = slot < 0 ? u : u + 1 / COLS, bottom = v + 1 / rows;
     at.set([ax, low, az, bx, low, bz, bx, high, bz, ax, high, az], 12 * k);
     uv.set([u, bottom, right, bottom, right, v, u, v], 8 * k);
-    for (let i = 12 * k; i < 12 * k + 12; i += 3) { out[i] = nx; out[i + 2] = nz; }
+    for (let i = 12 * k; i < 12 * k + 12; i += 3) { out[i] = nx; out[i + 1] = 0; out[i + 2] = nz; }
   };
   const faces = [1, -1];
-  let mounted = new Map<Corner, Mount[]>();
+  let mounted = new Map<Site, Mount[]>();
   const pole = ({ x, y, z, r, tall }: Post & { y: number }) => {
     for (let i = 0; i < 8; i++) {
       const a = i * Math.PI / 4, b = (i + 1) * Math.PI / 4, mid = (a + b) / 2;
       quad(x + r * Math.sin(a), z + r * Math.cos(a), x + r * Math.sin(b), z + r * Math.cos(b), y - 0.15, y + tall, Math.sin(mid), Math.cos(mid));
     }
   };
+  const fixed = surface?.pits ?? [], limit = surface ? Math.min(8, Math.floor((EDGES - fixed.reduce((n, p) => n + p.edge.length, 0)) / 4)) : 0;
+  let active: Plate[] = [], steps: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | undefined;
+  const frames = new Map<string, THREE.Group>(), entrances = new THREE.Group();
+  const updateSteps = (plates: Plate[]) => {
+    if (!surface || (plates.length === active.length && plates.every((p, i) => p === active[i]))) return;
+    active = plates;
+    entrances.clear();
+    for (const p of plates) {
+      const station = p.station!, kind = station[6] ?? (station[3] === "Wall Street" ? "wall" : station[2]);
+      if (!frames.has(kind)) frames.set(kind, surround(station));
+      const frame = frames.get(kind)!.clone();
+      frame.position.set(p.x, p.y - 2.55, p.z);
+      frame.rotation.y = Math.atan2(p.nx, p.nz);
+      entrances.add(frame);
+    }
+    const stairs = plates.map((p) => flight(p, world)), spare = limit - stairs.length;
+    cutPits(surface.terrain, [...fixed, ...stairs], spare);
+    for (const material of surface.paving) cutPits(material, stairs, spare);
+    world.setStairs(stairs);
+    if (!steps) {
+      steps = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+      scene.add(steps, entrances);
+    }
+    const { position, normal } = pitWalls(stairs, world.ground, () => [[0, 1, 2], [0, 2, 3]]);
+    const color = normal.map((_, i) => {
+      const vertex = i - i % 3;
+      if (normal[vertex + 1] <= 0) return 0.19;
+      const depth = world.ground(position[vertex], position[vertex + 2]) - position[vertex + 1];
+      return Math.max(0.12, 0.52 - depth * 0.25);
+    });
+    steps.geometry.dispose();
+    steps.geometry = new THREE.BufferGeometry();
+    steps.geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
+    steps.geometry.setAttribute("color", new THREE.Float32BufferAttribute(color, 3));
+  };
+  const nearFixed = nearPit(fixed, 3.3);
+  const stairwell = (p: Plate, posts: Post[]) => {
+    const { x, z, nx, nz, y } = p, station = p.station!, slot = pictures.get(key(p, 1))!.slot;
+    const market = station[6] === "market";
+    const panel = (side: number, depth: number, height: number, width: number, tall: number, a: number, b: number) => {
+      const cx = x + side * nz - depth * nx, cz = z - side * nx - depth * nz, cy = y - 2.55 + height;
+      quad(cx - b * width / 2, cz + a * width / 2, cx + b * width / 2, cz - a * width / 2, cy - tall / 2, cy + tall / 2, a, b, slot);
+    };
+    if (market || pylon(station[2])) {
+      if (market) panel(-1.06, -0.32, 1.2, 0.48, 2.1, nx, nz);
+      else panel(-1, -0.26, 1.71, 0.47, 1.98, nx, nz);
+      const u = (slot % COLS) / COLS, v = Math.floor(slot / COLS) / rows;
+      uv.set([u + 1 / COLS, v + 1 / rows, u + 1 / COLS, v, u, v, u, v + 1 / rows], (count - 1) * 8);
+    } else if (station[2] === "metro" && station[6]) {
+      const u = (slot % COLS) / COLS, v = Math.floor(slot / COLS) / rows, split = v + 0.75 / rows;
+      for (const s of [-1, 1]) {
+        panel(0, -0.035 * s, 2.61, 2.06, 0.65, s * nx, s * nz);
+        uv.set([u, split, u + 1 / COLS, split], (count - 1) * 8);
+      }
+      panel(0, 2.93, 0.71, 1.84, 0.24, nx, nz);
+      uv.set([u + 1 / COLS, split, u, split], (count - 1) * 8 + 4);
+    } else if (station[2] === "nyc") {
+      panel(0, 2.92, 0.7, 1.77, 1.77 / nycRatio, nx, nz);
+      for (const s of [-1, 1]) panel(s * 1.08, 1.5, 0.7, 2, 2 / nycRatio, s * nz, -s * nx);
+    } else {
+      const tube = station[2] === "tube";
+      for (const s of [-1, 1]) panel(0, -0.07 * s, 2.55, 1.98, tube ? 1.98 / tubeRatio : 0.47, s * nx, s * nz);
+    }
+    for (const s of [-1, 1]) posts.push({ x: x - 3 * nx, z: z - 3 * nz, r: RADIUS, tall: 1, to: { x: x - 3 * nx + s * nz, z: z - 3 * nz - s * nx } });
+    for (const side of [-1, 1]) {
+      const ax = x + side * nz, az = z - side * nx;
+      posts.push({ x: ax, z: az, r: market && side < 0 ? 0.32 : 0.08, tall: 2.9 });
+      // Keep each segment within the collision grid's search radius.
+      for (let d = 0; d < 3; d++) posts.push({ x: ax - d * nx, z: az - d * nz, r: 0.065, tall: market ? 2.3 : 1.15, to: { x: ax - (d + 1) * nx, z: az - (d + 1) * nz } });
+    }
+  };
   const build = () => {
     count = 0;
     const posts: Post[] = [];
+    const stairs: Plate[] = [];
     for (const group of mounted.values()) for (const m of group) {
       if (m.plates.some((p) => faces.some((s) => !pictures.get(key(p, s))?.painted))) continue;
+      const first = m.plates[0];
+      if (m.stairs && stairs.length < limit && !nearFixed(first.x, first.z) && stairs.every((q) => Math.hypot(q.x - 1.5 * q.nx - first.x + 1.5 * first.nx, q.z - 1.5 * q.nz - first.z + 1.5 * first.nz) > 3.61)) {
+        stairs.push(first);
+        stairwell(first, posts);
+        continue;
+      }
       for (const p of m.plates) for (const side of faces) {
         const { ax, az, bx, bz, nx, nz } = faceOf(p, side);
         quad(ax, az, bx, bz, p.y - p.tall / 2, p.y + p.tall / 2, nx, nz, pictures.get(key(p, side))!.slot);
       }
-      posts.push(m.post); pole(m.post);
+      if (m.post) { posts.push(m.post); pole(m.post); }
+      if (m.legs) {
+        for (const leg of m.legs) pole(leg);
+        posts.push(...m.legs);
+      }
     }
+    updateSteps(stairs);
     things.stand(posts, true);
     g.setDrawRange(0, count * 6);
     for (const a of Object.values(g.attributes)) a.needsUpdate = true;
   };
 
-  const cells = new Map<string, Corner[]>(), cell = (x: number) => Math.floor(x / CELL);
-  const point = (c: Corner) => spot([c[0], c[1]]);
+  const cells = new Map<string, Site[]>(), cell = (x: number) => Math.floor(x / CELL);
+  const point = (c: Site) => spot([c[0], c[1]]);
+  const stations = file.stations ?? [];
   let indexed = 0, lastX = Infinity, lastZ = 0, revision = -1, lastWalls: Solid[] | undefined;
-  let todo: Corner[] = [], next = new Map<Corner, Mount[]>(), usedQuads = 0;
-  const wanted = new Map<number, Plate>();
-  const clear = (x: number, z: number) => {
-    if (!things.clear(x, z)) return false;
-    for (const group of next.values()) for (const { post } of group) {
-      if (Math.hypot(x - post.x, z - post.z) < 1.2) return false;
+  let todo: Site[] = [], next = new Map<Site, Mount[]>(), usedQuads = 0;
+  const wanted = new Map<Key, Plate>();
+  const clear = (x: number, z: number, half = 0) => {
+    if (!things.clear(x, z, half)) return false;
+    for (const group of next.values()) for (const { post, legs, plates: [p] } of group) {
+      if (post && Math.hypot(x - post.x, z - post.z) < 1.2 + half) return false;
+      if (legs && Math.hypot(x - p.x, z - p.z) < 1.2 + half + p.wide / 2) return false;
     }
     return true;
   };
@@ -181,8 +325,10 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
     follow(renderer: THREE.WebGLRenderer, x: number, z: number, walls: Solid[]) {
       // Leave time in the two milliseconds to finish the last corner and update the mesh.
       const until = performance.now() + 2, startBy = until - 0.75;
-      while (indexed < file.corners.length) {
-        const c = file.corners[indexed++], [a, b] = point(c), k = `${cell(a)},${cell(b)}`, list = cells.get(k);
+      while (indexed < file.corners.length + stations.length) {
+        const c = indexed < file.corners.length ? file.corners[indexed] : stations[indexed - file.corners.length];
+        indexed++;
+        const [a, b] = point(c), k = `${cell(a)},${cell(b)}`, list = cells.get(k);
         if (list) list.push(c); else cells.set(k, [c]);
         if (indexed % 64 === 0 && performance.now() >= startBy) return;
       }
@@ -192,7 +338,7 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
       const moved = Math.hypot(x - lastX, z - lastZ);
       if (moved > SEEN || (mounted === next && (changed || moved > 12))) {
         lastX = x; lastZ = z; lastWalls = walls; revision = things.revision;
-        const near: [number, Corner][] = [];
+        const near: [number, Site][] = [];
         const reach = Math.ceil((SEEN + 40) / CELL);
         for (let i = cell(x) - reach; i <= cell(x) + reach; i++) for (let j = cell(z) - reach; j <= cell(z) + reach; j++) for (const c of cells.get(`${i},${j}`) ?? []) {
           const [a, b] = point(c), d = Math.hypot(a - x, b - z);
@@ -202,7 +348,7 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
         next = new Map(); wanted.clear(); usedQuads = 0;
         if (changed) for (const [c, group] of mounted) {
           // Lamps are listed anew every 70 m. Keep each post unless its own spot is taken.
-          const still = group.filter(({ post, plates }) => things.clear(post.x, post.z) && (!wallsChanged ||
+          const still = group.filter(({ post, plates }) => post && things.clear(post.x, post.z) && (!wallsChanged ||
             (!world.push({ ...post }, 0.15, post.tall) && plates.every((p) => !world.push({ x: p.x, y: p.y - p.tall / 2, z: p.z }, p.wide / 2 + 0.04, p.tall)))));
           if (still.length) mounted.set(c, still); else mounted.delete(c);
         }
@@ -212,15 +358,15 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
         if (performance.now() >= startBy) return;
         const c = todo.pop()!;
         let group = mounted.get(c);
-        if (group?.some(({ post }) => !clear(post.x, post.z))) group = undefined;
-        if (!group || group.length === 1) {
-          group = mountSigns(file, c, point(c), world, roads, clear, paths, group?.[0]);
+        if (group?.some(({ post, legs, plates: [p] }) => post ? !clear(post.x, post.z) : legs ? !clear(p.x, p.z, p.wide / 2) : false)) group = undefined;
+        if (!group || (group.length === 1 && group[0].post)) {
+          group = isStation(c) ? entrance(c, point(c), world, roads, clear) : mountSigns(file, c, point(c), world, roads, clear, paths, group?.[0]);
         }
         if (!group.length) continue;
-        const extra = new Map<number, Plate>();
+        const extra = new Map<Key, Plate>();
         let cost = 0;
         for (const m of group) {
-          cost += m.plates.length * faces.length + 8;
+          cost += m.plates.length * faces.length + (m.post ? 8 : 16);
           for (const p of m.plates) for (const side of faces) {
             const k = key(p, side);
             if (!wanted.has(k)) extra.set(k, p);
@@ -240,8 +386,8 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
         let slot = 0;
         for (const [k, plate] of wanted) if (!pictures.has(k)) {
           while (used.has(slot)) slot++;
-          const sign = nameOf(file, plate.index);
-          if (sided(plate.style)) sign.outer = k % 2 ? "left" : "right";
+          const sign: Sign = plate.station ? { name: plate.station[3] } : nameOf(file, plate.index);
+          if (typeof k === "number" && sided(plate.style)) sign.outer = k % 2 ? "left" : "right";
           const picture = { sign, plate, slot: slot++, loading: false, ready: false, painted: false };
           pictures.set(k, picture);
         }
@@ -253,8 +399,8 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
         if (performance.now() >= startBy) break;
         if (!picture.loading) {
           picture.loading = true;
-          void prepare(picture).catch((e) => console.warn("Street sign font:", e));
-          continue;
+          prepare(picture);
+          if (!picture.ready) continue;
         }
         paint(renderer, picture); picture.painted = dirty = true;
         if (!--left) break;
@@ -262,6 +408,14 @@ export function streetSigns(scene: THREE.Scene, world: World, roads: Roads, thin
       if (dirty) build();
     },
     dispose() {
+      if (steps && surface) {
+        entrances.removeFromParent();
+        for (const frame of frames.values()) disposeShape(frame);
+        cutPits(surface.terrain, fixed);
+        for (const material of surface.paving) cutPits(material, []);
+        world.setStairs([]);
+        steps.removeFromParent(); steps.geometry.dispose(); steps.material.dispose();
+      }
       things.stand([], true);
       for (const font of fonts.values()) document.fonts.delete(font);
       mesh.removeFromParent(); g.dispose(); mesh.material.dispose(); sheet.dispose(); page.dispose();

@@ -19,7 +19,7 @@ Najłatwiej pozwolić, aby Twoja AI zajęła się przygotowaniem. Skopiuj polece
 ## Co dzieje się z pull requestem
 
 1. **Automatyczna kontrola** sprawdza format, położenie, rozmiar i źródła.
-2. **Człowiek** ogląda wynik w 3D.
+2. **Człowiek** ogląda wynik w 3D. Małe zmiany w jednym miejscu, na przykład budynek, są scalane automatycznie po przejściu kontroli.
 3. Po scaleniu zmiana trafia na opencities.dev, a Twoja nazwa użytkownika z GitHuba na stronę współtwórców.
 
 **Pull requestów z miastami i budynkami możesz otworzyć, ile chcesz.** Tych dotyczących całej aplikacji sprawdzamy najwyżej 2 dziennie od jednej osoby, a reszta czeka do następnego dnia. Całej aplikacji dotyczy zmiana w przeglądarce map, na stronie lub w innym kodzie, z którego korzystają wszystkie miasta, także gdy przychodzi razem z miastem.

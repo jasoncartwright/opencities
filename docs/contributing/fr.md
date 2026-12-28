@@ -19,7 +19,7 @@ Le plus simple est de laisser votre IA tout préparer. Copiez un prompt sur [ope
 ## Ce que devient votre pull request
 
 1. **Des contrôles automatiques** vérifient le format, la position, la taille et les sources.
-2. **Une personne** regarde le résultat en 3D.
+2. **Une personne** regarde le résultat en 3D. Les petits changements dans un seul lieu, comme un bâtiment, sont acceptés automatiquement après les contrôles.
 3. Une fois acceptée, elle est en ligne sur opencities.dev, avec votre nom d'utilisateur GitHub à côté.
 
 **Vous pouvez ouvrir autant de pull requests de villes et de bâtiments que vous le souhaitez.** Pour toute l'application, nous en examinons au plus 2 par personne et par jour, et les autres attendent le lendemain. Une pull request concerne toute l'application si elle modifie la visionneuse, le site ou un autre code utilisé par toutes les villes, même si elle arrive avec une ville.

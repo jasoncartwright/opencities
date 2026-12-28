@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { refreshRoads } from "../src/builder/refresh.mjs";
 import { simplify } from "../src/builder/geo.mjs";
-import { layOut, levels, railsIn, settle } from "../src/builder/roads.mjs";
+import { layOut, levels, railsIn, settle, underCover } from "../src/builder/roads.mjs";
 import { clipLine } from "../src/builder/shapes.mjs";
 
 // Points are written in meters, and two roads join where they share one.
@@ -25,6 +25,14 @@ test("a short overpass clears the road beneath, and its approaches rise to meet 
   assert.equal(heightNear(r, 800, 0), 0);
   assert.equal(heightNear(r, 0, 400), 0, "the freeway stays down");
   assert.ok(Math.max(...slopes(r)) < 0.07);
+});
+
+test("a scan's height of a covered bridge is that of the roads beside it, not of its roof", () => {
+  const path = bridge("cycleway", [[0, 0], [200, 0]], 1, { covered: "yes" }), to = ({ x, y }) => [x, y], scan = (sides) => (x, y) => (Math.abs(y) < 3 ? 20 : sides);
+  assert.equal(underCover([path], to, scan(13))(100, 0), 13);
+  assert.equal(underCover([path], to, scan(13))(100, 9), 13, "the roads beside it stay as the scan saw them");
+  assert.equal(underCover([path], to, scan(0))(100, 0), null, "with only water beside it, its height is unknown");
+  assert.equal(underCover([bridge("cycleway", [[0, 0], [200, 0]])], to, scan(13))(100, 0), 20);
 });
 
 test("four levels stack up in the map's order", () => {

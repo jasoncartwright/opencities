@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import * as THREE from "three";
-import { addSigns, cornersFrom, english, plated, signStyle } from "../src/builder/signs.mjs";
+import { addSigns, cornersFrom, english, plated, restyle, signStyle } from "../src/builder/signs.mjs";
 import { PLATED } from "../src/engine/explore/plate-styles.ts";
+import { stationsFrom, systemsIn } from "../src/builder/stations.mjs";
 import { checkSigns } from "../src/check.mjs";
-import { flatten } from "../src/engine/data.ts";
+import { flatten, withoutBuildings } from "../src/engine/data.ts";
 import { groundOf } from "../src/engine/hills.ts";
 import { solidsOf } from "../src/engine/pick.ts";
 import { worldOf } from "../src/engine/explore/collide.ts";
@@ -18,6 +19,60 @@ import { thingsOf } from "../src/engine/explore/things.ts";
 const sf = { center: [37.78, -122.42], reach: 1000, id: "us/san-francisco", name: "San Francisco" };
 const corner = [...sf.center, 0, 90, 1, 0];
 const file = { source: "OpenStreetMap contributors", license: "ODbL", read: "2026-12-27", style: "san-francisco", nodes: [2], names: [["Market Street"], ["Grant Avenue"]], corners: [corner] };
+
+test("stop areas beat proximity, and only steps descending below street level get railings", () => {
+  const node = (id, lon, tags) => ({ type: "node", id, lat: sf.center[0], lon, tags });
+  const door = node(1, -122.42, { railway: "subway_entrance", public_transport: "stop_area" });
+  const stop = (id, lon, name) => node(id, lon, { railway: "station", network: "BART", name });
+  const area = { type: "relation", tags: { public_transport: "stop_area" }, members: [1, 3].map((ref) => ({ type: "node", ref })) };
+  const steps = { type: "way", nodes: [4, 1], geometry: [node(4, -122.4199), door], tags: { highway: "steps", incline: "up", level: "-1;0" } };
+  const rows = [door, stop(2, -122.4201, "Near"), stop(3, -122.421, "Far")];
+  assert.deepEqual(stationsFrom([...rows, area, steps], sf)[0], [...sf.center, "bart", "Far", 90, 1]);
+  for (const tags of [{ highway: "footway", tunnel: "yes" }, { highway: "steps" }, { highway: "steps", incline: "down", layer: "-1" }]) {
+    const sign = stationsFrom([...rows, { ...steps, tags }], sf)[0];
+    assert.equal(sign[3], "Near");
+    assert.equal(sign.length, 5);
+  }
+});
+
+test("a named stop may use its area's network, but a different railway's door stays off the map", () => {
+  const at = { lat: sf.center[0], lon: sf.center[1], type: "node" };
+  const stop = { ...at, id: 3, tags: { railway: "station", name: "Market" } };
+  const door = { ...at, id: 4, tags: { railway: "subway_entrance" } };
+  const area = { type: "relation", tags: { public_transport: "stop_area", network: "Muni" }, members: [3, 4].map((ref) => ({ type: "node", ref })) };
+  assert.deepEqual(stationsFrom([stop, door, area], sf), [[...sf.center, "muni", "Market", 0]]);
+  const other = { ...stop, id: 5, tags: { ...stop.tags, network: "Caltrain" } };
+  const subway = { ...stop, lon: stop.lon + 0.001, tags: { ...stop.tags, network: "BART" } };
+  assert.deepEqual(stationsFrom([other, subway, door], sf), [[subway.lat, subway.lon, "bart", "Market", 0]]);
+});
+
+test("Tokyo entrance operators distinguish Toei from a closer Tokyo Metro platform", () => {
+  const place = { id: "jp/tokyo", center: [35.69, 139.76], reach: 1000 };
+  const at = { type: "node", lat: 35.69, lon: 139.76 };
+  const door = { ...at, id: 1, tags: { railway: "subway_entrance", network: "都営地下鉄" } };
+  const metro = { ...at, id: 2, tags: { railway: "station", operator: "東京地下鉄", name: "東京" } };
+  const toei = { ...at, id: 3, lon: 139.761, tags: { railway: "station", operator: "東京都交通局", name: "大手町" } };
+  assert.deepEqual(stationsFrom([door, metro, toei], place), [[...place.center, "toei", "大手町", 90]]);
+});
+
+test("a commuter station on Stockholm's shared SL network isn't a metro stop", () => {
+  const place = { id: "se/stockholm", center: [59.33, 18.06], reach: 1000 };
+  const at = { type: "node", lat: 59.33, lon: 18.06 };
+  const door = { ...at, id: 1, tags: { railway: "subway_entrance" } };
+  const stop = { ...at, id: 2, tags: { railway: "station", network: "SL", name: "Stockholm City", station: "train" } };
+  assert.deepEqual(stationsFrom([door, stop], place), []);
+});
+
+test("station-only maps survive restyling and reject malformed or misplaced signs", () => {
+  const s = [...sf.center, "muni", "Market Street", 90, 1];
+  const data = restyle({ ...file, corners: [], nodes: [], names: [], stations: [s] }, sf);
+  assert.deepEqual(data.stations, [s]);
+  assert.deepEqual(checkSigns(data, sf), []);
+  assert.ok(checkSigns({ ...data, stationsRead: "yesterday" }, sf).length);
+  for (const stations of [null, [null], [s.with(0, 0)], [s.with(2, "tube")], [s.with(3, "")], [s.with(4, 360)], [s.with(5, 2)]]) {
+    assert.ok(checkSigns({ ...data, stations }, sf).length);
+  }
+});
 const way = (id, name, points, tags) => ({
   id, type: "way", tags: { name, highway: "residential", ...tags }, nodes: points.map(([n]) => n),
   geometry: points.map(([, x, y]) => ({ lat: sf.center[0] + y / 111320, lon: sf.center[1] + x / (111320 * Math.cos(sf.center[0] * Math.PI / 180)) })),
@@ -113,6 +168,13 @@ test("cities with street plates use road facts instead of a second set of signs"
     assert.equal(signStyle(place), undefined);
     assert.deepEqual(cornersFrom([], place).corners, []);
     assert.ok(checkSigns({ ...file, style: "generic" }, place).length);
+    if (systemsIn(id).length) {
+      const data = JSON.parse(readFileSync(new URL("signs.json", folder)));
+      assert.deepEqual(data.corners, []);
+      assert.ok(data.stations.length);
+      assert.deepEqual(checkSigns(data, place), []);
+      continue;
+    }
     for (const building of [true, false]) {
       const messages = [];
       await addSigns(folder.pathname, (s) => messages.push(s), building);
@@ -283,6 +345,60 @@ function drawing(t) {
   return { renderer, scene, fonts, copies, loaded, pen };
 }
 
+test("station names fit by font size, and Tube signs wait for Transit Sans", async (t) => {
+  const { renderer, scene, fonts, loaded, pen } = drawing(t), text = [], solids = [];
+  pen.measureText = () => ({ width: 900 });
+  pen.fillText = (...args) => text.push([pen.font, ...args]);
+  const stations = [[16, 16, "nyc", "14th Street–Union Square", 0], [26, 16, "tube", "Oxford Circus", 0]];
+  const signs = streetSigns(scene, world, roads, thingsOf(flat, roads), { ...file, corners: [], stations }, (p) => p, {}, true, "/viewer/");
+  const follow = () => signs.follow(renderer, 0, 0, solids, null);
+  follow();
+  assert.equal(text.length, 2);
+  assert.match(text[0][0], /^700 [\d.]+px Helvetica,/);
+  assert.ok(parseFloat(text[0][0].split(" ")[1]) < 43);
+  assert.match([...fonts][0].url, /DaikonicTransitSans-VF\.woff2/);
+  loaded.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  follow();
+  assert.match(text[2][0], /Daikonic Transit Sans/);
+  assert.equal(text[2][1], "OXFORD CIRCUS STATION");
+  assert.ok(text.every((row) => row.length === 4));
+  signs.dispose();
+  assert.equal(fonts.size, 0);
+});
+
+test("stations share pictures only within a system and railings coexist with corner posts", async (t) => {
+  const { renderer, scene, loaded, copies } = drawing(t), things = thingsOf(flat, roads), solids = [];
+  const stations = [[16, 16, "bart", "Market Street", 0, 1], [26, 16, "muni", "Market Street", 0], [36, 16, "bart", "Market Street", 0]];
+  const terrain = new THREE.ShaderMaterial(), paving = new THREE.ShaderMaterial();
+  const signs = streetSigns(scene, world, roads, things, { ...file, corners: [[0, 0, 0, 90, 1, 0]], stations }, (p) => p, {}, true, "/viewer/", undefined, { terrain, paving: [paving], pits: [] });
+  const follow = () => signs.follow(renderer, 0, 0, solids, null);
+  follow(); loaded.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  follow();
+  await new Promise((resolve) => setImmediate(resolve));
+  follow();
+  assert.equal(copies.length, 4);
+  const hit = (x, z) => things.push({ x, y: 0, z }, 0.25, 1.6);
+  assert.ok(hit(15, 13.2) && hit(17, 15.5));
+  assert.ok(!hit(16, 16) && !hit(25, 14));
+  const { post } = mountSigns(file, corner, [0, 0], world, roads, yes)[0];
+  assert.ok(hit(post.x, post.z));
+  assert.deepEqual(terrain.uniforms.uPit.value, paving.uniforms.uPit.value);
+  const level = (d) => world.floor(16, 0, 16 - d);
+  assert.ok(level(0.1) < 0 && level(0.1) > level(1.4) && level(1.4) > level(2.8));
+  const body = { x: 16.9, y: level(2.8), z: 13.2 };
+  assert.ok(world.push(body, 0.25, 1.6) && body.x < 16.9);
+  signs.follow(renderer, 500, 500, solids, null);
+  assert.equal(level(2.8), 0);
+  follow(); follow(); // Four pictures, two uploads per frame.
+  assert.ok(level(2.8) < 0);
+  signs.dispose();
+  assert.equal(level(2.8), 0);
+  assert.equal(terrain.defines.PITS, undefined);
+  assert.ok(!hit(15, 13.2) && !hit(post.x, post.z));
+});
+
 test("one street can have both a district and a plain blade without sharing their pictures", async (t) => {
   const { renderer, scene, loaded, copies, pen, fonts } = drawing(t), here = worldOf(walls, flat, []);
   const roadsNear = roadsOf([[12, -400, 0, 400, 0], [10, 0, -400, 0, 400], [10, -180, -400, -180, 400]]);
@@ -423,7 +539,7 @@ test("only nearby signs load fonts, wait for them, and release the sheet and fon
   assert.equal(fonts.size, 0);
   follow(0);
   assert.equal(fonts.size, 1);
-  assert.match([...fonts][0].url, /maps\.example\/viewer\/overpass-.*\.woff2/);
+  assert.match([...fonts][0].url, /maps\.example\/viewer\/dinish-.*\.woff2/);
   assert.equal(copies.length, 0);
   loaded.resolve();
   await new Promise((resolve) => setImmediate(resolve));
@@ -435,6 +551,13 @@ test("only nearby signs load fonts, wait for them, and release the sheet and fon
   copies[0].addEventListener("dispose", () => { released = true; });
   signs.dispose();
   assert.ok(released && !scene.children.length && !fonts.size);
+});
+
+test("removing an underground hall keeps the original numbers of adjoining buildings", () => {
+  const scene = { gone: [1], buildings: [["w1"], ["w2"], ["w3"]] };
+  const drawn = withoutBuildings(scene, new Set(["w2"]));
+  assert.deepEqual(drawn.gone, [1, 2]);
+  assert.deepEqual(drawn.buildings, [["w1"], ["w3"]]);
 });
 
 test("San Francisco's corners fit its map and put posts on its sidewalks", () => {

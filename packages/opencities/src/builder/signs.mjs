@@ -4,6 +4,7 @@ import { measure, styleFor } from "../engine/explore/signs/index.js";
 import { METERS } from "./geo.mjs";
 import { overpass, RECENT } from "./net.mjs";
 import { ROADS } from "./roads.mjs";
+import { stationQuery, stationsFrom, systemsIn } from "./stations.mjs";
 
 const streets = [...Object.keys(ROADS).filter((k) => !k.startsWith("motorway") && k !== "access"), "service", "road"];
 const raised = (v) => v && v !== "no";
@@ -210,22 +211,50 @@ export function cornersFrom(ways, place) {
   return { names, nodes, corners, ...(green && { green }) };
 }
 
-export async function addSigns(folder, say, building = false) {
+function save(folder, { names, nodes, corners, stations, ...header }) {
+  const rows = corners.map(([a, b, ...rest]) => `[${a.toFixed(6)},${b.toFixed(6)},${rest.join(",")}]`);
+  const stops = stations ? `,\n"stations":[\n${stations.map((s) => JSON.stringify(s)).join(",\n")}\n]` : "";
+  const data = `${JSON.stringify(header).slice(0, -1)},\n"names":[\n${names.map((n) => JSON.stringify(n)).join(",\n")}\n],\n"nodes":[\n${nodes.join(",\n")}\n],\n"corners":[\n${rows.join(",\n")}\n]${stops}}\n`;
+  writeFileSync(join(folder, "signs.json"), data);
+  return Buffer.byteLength(data);
+}
+
+export function restyle({ green, ...file }, place) {
+  const corners = file.corners.map((c) => signStyle(place, c) === file.style ? c.slice(0, 6) : [...c.slice(0, 6), 1]);
+  const plain = place.id.startsWith("us/") && corners.some((c) => file.style === "generic" || c[6] === 1);
+  return { ...file, corners, ...(plain && { green: true }) };
+}
+
+export function restyleSigns(folder, say) {
+  const read = (f) => JSON.parse(readFileSync(join(folder, f), "utf8")), place = read("place.json"), file = restyle(read("signs.json"), place);
+  save(folder, file);
+  say(`${place.name}: restyled ${file.corners.length} corners.`);
+}
+
+export async function addSigns(folder, say, building = false, stationsOnly = false) {
   const place = JSON.parse(readFileSync(join(folder, "place.json"), "utf8")), style = signStyle(place);
-  if (!style) return say(plated.has(place.id) ? `${place.name} uses street plates from road-facts.json.` : `No street signs for parks: ${place.name}.`);
+  if (!style && !systemsIn(place.id).length) return say(plated.has(place.id) ? `${place.name} uses street plates from road-facts.json.` : `No street signs for parks: ${place.name}.`);
   const [lat, lon] = place.center, up = place.reach / METERS, side = up / Math.cos(lat * Math.PI / 180);
   const box = [lat - up, lon - side, lat + up, lon + side].map((n) => n.toFixed(7)).join(",");
   const query = `[out:json][timeout:180];way["name"]["highway"~"^(${streets.join("|")})$"](${box});out body geom;`;
-  let ways;
-  try { ways = await overpass(query, { maxAge: RECENT, rounds: building ? 1 : 3 }); }
-  catch (e) {
+  const previous = stationsOnly && JSON.parse(readFileSync(join(folder, "signs.json"), "utf8"));
+  if (stationsOnly && !systemsIn(place.id).length) throw new Error(`No station systems configured for ${place.name}.`);
+  let ways, stations;
+  try {
+    const options = { maxAge: RECENT, rounds: building ? 1 : 3 };
+    if (!stationsOnly) ways = style ? await overpass(query, options) : [];
+    if (systemsIn(place.id).length) stations = stationsFrom(await overpass(stationQuery(box), options), place);
+  } catch (e) {
     if (!building) throw e;
-    return say(`Street names couldn't be read (${e.message}). To try again: npm run signs -- ${folder}`);
+    return say(`Signs couldn't be read (${e.message}). To try again: npm run signs -- ${folder}`);
+  }
+  if (stationsOnly) {
+    save(folder, { ...previous, stations, stationsRead: new Date().toISOString().slice(0, 10) });
+    return say(`${place.name}: ${stations.length} station signs, ${stations.filter((s) => s[5]).length} stairs.`);
   }
   const { names, nodes, corners, green } = cornersFrom(ways, place);
-  const header = { source: "OpenStreetMap contributors", license: "ODbL", read: new Date().toISOString().slice(0, 10), style, green };
-  const rows = corners.map(([a, b, ...rest]) => `[${a.toFixed(6)},${b.toFixed(6)},${rest.join(",")}]`);
-  const data = `${JSON.stringify(header).slice(0, -1)},\n"names":[\n${names.map((n) => JSON.stringify(n)).join(",\n")}\n],\n"nodes":[\n${nodes.join(",\n")}\n],\n"corners":[\n${rows.join(",\n")}\n]}\n`;
-  writeFileSync(join(folder, "signs.json"), data);
-  say(`${place.name}: ${names.length} street names at ${corners.length} corners (${Buffer.byteLength(data)} bytes).`);
+  const header = { source: "OpenStreetMap contributors", license: "ODbL", read: new Date().toISOString().slice(0, 10), style: style ?? "generic", green };
+  const size = save(folder, { ...header, names, nodes, corners, ...(stations?.length && { stations }) });
+  if (stations) say(`${stations.length} station signs, ${stations.filter((s) => s[5]).length} stairs.`);
+  say(`${place.name}: ${names.length} street names at ${corners.length} corners (${size} bytes).`);
 }

@@ -7,6 +7,7 @@ import { readExtract, wholeWater } from "./extract.mjs";
 // What only some cities ask for is looked up here, so a new option never touches the long lines below.
 import { arcadesIn, drawsPaths, everyTreeIn, joinsHouses, lawnsIn, mostTreesIn, raisesRails, squareBlocks, stonesIn, stonyGraves, treePlacementIn } from "./records.mjs";
 import { floodedIn, roofedIn } from "./records.mjs";
+import { comparesKinds, trueFloorsIn } from "./records.mjs";
 import { surfacePassages, typicalRoofIn } from "./records.mjs";
 import { countsFromSea } from "./records.mjs";
 import { lakeShoreIn } from "./records.mjs";
@@ -25,8 +26,9 @@ import { layOut, levels, ROADS } from "./roads.mjs";
 import { BEACHES, sandIn } from "./sand.mjs";
 import { heightOf, isRuin, number, ROOFS, rowOf, solemn, STONE, underside } from "./sections.mjs";
 import { cut, slits, piecesOf, roofRow, sharedWalls } from "./mansard.mjs";
-import { cornersOf, coverOf, floorsOver, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver } from "./models.mjs";
+import { cornersOf, coverOf, floorsOver, heightsAlong, heldBy, isOpen, overModels, placeModel, replacedBy, roadsOver, toMiddle } from "./models.mjs";
 import { clip, clipLine, join, landFrom } from "./shapes.mjs";
+import { measuredPaths, pathsAlong } from "./records.mjs";
 import { spreadsTrees } from "./records.mjs";
 import { onRoads, standing, within } from "./standing.mjs";
 import { asAccess } from "./ways.mjs";
@@ -87,6 +89,7 @@ export async function readMap(center, reach, kind, { trees = true, extract, lush
   if (!extract) for (const parts of questions) answers.push(await overpass(`[out:json][timeout:180][maxsize:1000000000];(${parts.map((q) => `${q}(${box.map((n) => n.toFixed(5)).join(",")});`).join("")});out body geom;`));
   const [buildings, parts, ways, ...ground] = answers;
   surfacePassages(center, ways);
+  measuredPaths(center, ways);
   if (extract) ground[0] = await wholeWater(ground[0], (ids) => overpass(`[out:json][timeout:180];relation(id:${ids.join(",")});out body geom;`));
   // Private and service roads, such as the one to a power station, only where a place asks for them. Driveways and the lanes of car parks stay out.
   if (access && !extract) ways.push(...asAccess(await overpass(`[out:json][timeout:180];way["highway"="service"][!"service"][!"tunnel"](${box.map((n) => n.toFixed(5)).join(",")});out body geom;`), ways));
@@ -254,8 +257,11 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const supports = bridges.flatMap((b) => b.towers.map((q) => p.to({ lat: q.at[0], lon: q.at[1] })));
   // A contributed bridge brings its own towers. The map may draw them as supports, or as buildings named after the bridge.
   const isSupport = (e) => (e.tags?.["bridge:support"] || bridges.some((b) => e.tags?.name?.startsWith(b.name))) && supports.some((q) => Math.hypot(...middle(outers(e)[0] ?? [[1e9, 1e9]]).map((v, i) => v - q[i])) < 120);
+  // A height that the map has plainly wrong is wrong for the building and for a section with the same id.
+  const counted = trueFloorsIn(center);
+  const tagsOf = (e) => { if (!(idOf(e) in counted)) return e.tags ?? {}; const { height, "building:levels": levels, ...rest } = e.tags ?? {}, n = counted[idOf(e)]; return n ? { ...rest, "building:levels": String(n) } : rest; };
   for (const e of map.buildings) {
-    const t = e.tags ?? {};
+    const t = tagsOf(e);
     if (isSupport(e)) continue;
     if (isUndrawn(t)) continue;
     const ring = tidy(simplify(outers(e).sort((a, b) => Math.abs(area(b)) - Math.abs(area(a)))[0] ?? [], 0.7));
@@ -289,14 +295,14 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     // A landmark's own pieces go, because a joined block couldn't be taken away again.
     const gone = replacedBy(models);
     houses = houses.filter((b) => !gone.has(b.id));
-    // Houses from the city's own file that the map doesn't have. They have no map id, so they are always joined. One under a landmark's model would show through its walls.
-    const under = models.filter((m) => !m.road).map((m) => coverOf(m, center));
+    // Houses from the city's own file that the map doesn't have. They have no map id, so they are always joined. One under a landmark's model would show through its walls. A model of the land itself, such as Exmoor's Valley of Rocks, has houses standing on it.
+    const landmarks = models.filter((m) => !m.road && !m.land), under = landmarks.map((m) => coverOf(m, center));
     for (const [i, q] of more.entries()) {
       const ring = tidy(simplify(q.ring.map(([lon, lat]) => p.to({ lat, lon })), 0.7));
       if (ring && area(ring) >= 12 && Math.max(...middle(ring).map(Math.abs)) <= h * 0.985 && !under.some((on) => on(middle(ring)))) houses.push({ id: 0, n: i, t: q.m ? { height: String(q.m) } : {}, ring, size: area(ring), box: boxOf(ring) });
     }
     // A statue on a wide, low terrace covers little ground, so a house drawn around its spot goes too.
-    const spots = models.filter((m) => !m.road).map(({ at: [lat, lon] }) => p.to({ lat, lon }));
+    const spots = landmarks.map(({ at: [lat, lon] }) => p.to({ lat, lon }));
     houses = houses.filter((b) => b.id || !spots.some((q) => inside(q, b.ring)));
     const over = found.length + houses.length - most;
     if (more.length && over > 0 && over <= most * SPARE) {
@@ -327,6 +333,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     const these = [...found, ...houses].filter((b) => b.size >= lo && b.size < hi), known = these.map((b) => heightOf(b.t, 0, home)).filter(([, how]) => how).map(([v]) => v);
     return [hi, known.length >= 20 && !(kind === "park" && known.length < these.length * 0.05) ? Math.min(24, Math.max(3.5, median(known))) : usual];
   });
+  towers ||= comparesKinds(center);
   const typical = towers ? typicalBy([...found, ...houses], home) : null, parks = towers ? map.ground.filter((e) => /^(park|garden|pitch)$/.test(e.tags?.leisure ?? "")).flatMap(outers).map((r) => [boxOf(r), insideOf(r)]) : [];
   const inPark = ([x, y]) => parks.some(([b, r]) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && r([x, y]));
   for (const b of [...found, ...houses]) [b.height, b.how] = heightOf(b.t, (typical ? (b.size < 900 && inPark(middle(b.ring)) ? 4.5 : Math.min(24, typical(b))) : bands.find(([hi]) => b.size < hi)[1]) * (0.85 + 0.3 * roll(b.n, 1)), home);
@@ -368,7 +375,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const closed = (t) => Object.entries(t).some(([k, v]) => /^(note|source|description|comment)/.test(k) && /google/i.test(v));
   // Real sections: setbacks, towers, domes and spires.
   const pieces = map.parts.flatMap((e) => {
-    const t = e.tags ?? {}, whole = tidy(outers(e)[0] ?? []), yards = whole ? holes(e) : [], ring = whole && cut(whole, yards);
+    const t = tagsOf(e), whole = tidy(outers(e)[0] ?? []), yards = whole ? holes(e) : [], ring = whole && cut(whole, yards);
     if (!ring || area(ring) < 1.5 || t["building:part"] === "no" || isSupport(e)) return [];
     const [top, how] = heightOf(t, 0, home), base = number(t.min_height) ?? (number(t["building:min_level"]) ?? 0) * 3.4;
     if (!how || top - base < 0.4) return [];
@@ -476,7 +483,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     else if (HILLSIDE.test(t.natural ?? "")) put(slopes, e, 80);
     else if (t.man_made === "pier") put(piers, e, 20);
     else if (t.waterway) { if (t.tunnel) continue; if (kind === "park") flows.push(line(e.geometry)); const w = number(t.width) ?? (t.waterway === "river" ? 12 : 2.5); if (w > 5 || kind === "park") for (const l of clipLine(line(e.geometry), h)) streams.push([w, ...simplify(l, 2).flat()]); }
-    else if (t.highway && isOpen(e, known, p) && t.area !== "yes") { const w = ROADS[t.highway] ?? PATHS[t.highway]; if (ROADS[t.highway] || t.highway === "rail") { drivable.push(e); continue; } for (const l of clipLine(line(e.geometry), h)) roads.push([w, ...simplify(l, 1.2).flat()]); }
+    else if (t.highway && isOpen(e, known, p) && t.area !== "yes") { const w = ROADS[t.highway] ?? PATHS[t.highway]; if (ROADS[t.highway] || t.highway === "rail") { if (t.highway !== "rail" || !replaced.has(`w${e.id}`)) drivable.push(e); continue; } for (const l of clipLine(line(e.geometry), h)) roads.push([w, ...simplify(l, 1.2).flat()]); }
   }
   // Where a river meets the sea the map often draws it twice. The sea already shows outside the land, so only water inside the land is kept.
   const dry = (land ?? []).map((r) => [boxOf(r), r]), onLand = (q) => !land || dry.some(([b, r]) => q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3] && inside(q, r));
@@ -495,10 +502,11 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
 
   // Every road's height, worked out from what it crosses.
   const up = groundFrom(hills);
-  const modeled = heightsAlong(models, p), surveyedRoads = roadSurveyIn(center, p, hills?.low ?? 0);
-  const seen = raised ? Object.assign((x, y, expected) => modeled?.(x, y, expected) ?? (Math.max(Math.abs(x), Math.abs(y)) * 2 > h ? undefined : raised(x, y)), { sure: true }) : modeled;
-  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, seen, along: modeled, surveyed: surveyedRoads });
-  const { roads: paved, decks, banks, posts, deckPaths: laid, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(models, p) });
+  const lines = [...models, ...pathsAlong(center, hills?.low)], surveyedRoads = roadSurveyIn(center, p, hills?.low ?? 0);
+  const seen = raised ? Object.assign((x, y, expected) => (Math.max(Math.abs(x), Math.abs(y)) * 2 > h ? undefined : raised(x, y, expected)), { sure: raised.sure }) : undefined;
+  const twice = (f) => ([x, y]) => f([x * 2, y * 2]), solved = levels(overModels(drivable, models, p), { to: (q) => p.to(q).map((v) => v / 2), ground: twice(up), wet: twice(wetAt), known, told: heightsAlong(lines, p), seen, surveyed: surveyedRoads });
+  toMiddle(solved.V, models, p);
+  const { roads: paved, decks, banks, posts, deckPaths: laid, oneWay } = layOut(solved, { wet: twice(wetAt), h, clip: clipLine, simplify, held: heldBy(lines, p) });
   // Paths come first in the list.
   oneWay.roads = oneWay.roads.map((i) => i + roads.length);
   platforms(decks, laid, models);
@@ -542,7 +550,8 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
   const wired = new Set(planted.some((t) => t.scanned) ? decks.filter(([w]) => w < 4).flatMap(([, ...l]) => { const out = []; for (let i = 0; i + 5 < l.length; i += 3) { const d = Math.hypot(l[i + 3] - l[i], l[i + 4] - l[i + 1]); for (let s = 0; s <= d; s += 6) for (const x of [-8, 0, 8]) for (const y of [-8, 0, 8]) out.push(spot(l[i] + ((l[i + 3] - l[i]) * s) / (d || 1) + x, l[i + 1] + ((l[i + 4] - l[i + 1]) * s) / (d || 1) + y)); } return out; }) : []);
   if (everyTree) for (const e of map.ground.filter((e) => e.tags?.railway === "rail" && e.tags.tunnel !== "yes")) line(e.geometry).forEach(([x, y], i, l) => { const [u, v] = l[i + 1] ?? [x, y], d = Math.hypot(u - x, v - y); for (let s = 0; s <= d; s += 6) for (const a of [-8, 0, 8]) for (const b of [-8, 0, 8]) wired.add(spot(x + ((u - x) * s) / (d || 1) + a, y + ((v - y) * s) / (d || 1) + b)); });
   // A tree that only a laser scan saw may be a glass roof, a mast or a crane, so none is planted on a building or in a dock.
-  const onRoof = planted.some((t) => t.scanned) ? withinAny([...found, ...blocks].map((b) => b.ring)) : () => false;
+  const underRoof = planted.some((t) => t.scanned) ? withinAny([...found, ...blocks].map((b) => b.ring)) : () => false, landmarks = planted.some((t) => t.scanned) ? models.map((m) => coverOf(m, center)) : [];
+  const onRoof = (q) => underRoof(q) || landmarks.some((on) => q[0] >= on.box[0] && q[0] <= on.box[2] && q[1] >= on.box[1] && q[1] <= on.box[3] && on(q));
   const survey = spreadsTrees(center) ? planted : [];
   if (survey.length) planted = [];
   // Some lists put a tree of the bank in the water, because the map draws the shore a little differently. It moves up to 3 m onto dry land, or goes. None leans over the edge of the map.
@@ -600,7 +609,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
       buildings: [...found, ...blocks], roll, limits: { canopy: CANOPY, forest: FOREST },
     });
   } else if (survey.length) counts.surveyed = survey.length;
-  else if (canopy) {
+  else if (canopy && !everyTree) {
     // Under every treetop in the photo, so lawns, ballfields and paths stay open.
     const APART = 15, spots = new Map();
     // A photo that shows single trees counts in streets and gardens too. Woods on the map stay woods there, also in the shade.
@@ -626,7 +635,7 @@ export function buildScene({ center, reach, kind, map, hills = null, bridges = [
     if (all.length > CANOPY) all.sort((a, b) => a[0] - b[0]);
     for (const [, q] of all.slice(0, CANOPY)) trees.push(q);
     counts.canopy ??= spots.size;
-  } else if (eyes.length) {
+  } else if (eyes.length && !everyTree) {
     // Forest covers more of a wide map than can be drawn, so it is full where people look from and thins out from there. A town's own parks and graveyards come first. Its meadows stay open, as the photo shows them.
     const APART = 24, spots = new Map(), before = trees.length;
     if (kind !== "park") spread(green.filter((r) => !meadows.has(r)), 22, 9, 9000);

@@ -3,7 +3,7 @@ export declare function gothic(text: string, cap: number, k: number, stroke: num
     kind: "text";
     value: string;
     size: number;
-    sx: number;
+    scale: number;
     spacing: number;
     family: string;
     weight: number;
@@ -13,7 +13,6 @@ export declare function gothic(text: string, cap: number, k: number, stroke: num
     direction: "rtl" | "ltr";
     ascent: number;
     descent: number;
-    sy: number;
     overhang: number;
     cap?: undefined;
     stroke?: undefined;
